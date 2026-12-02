@@ -21,7 +21,9 @@ Fonctionne sous Windows avec PowerShell 5.1. Il n'y a rien à installer.
    - `characters`
    - `inventories`
    - `wallet`
-2. Dans l'application, colle la clé, indique le **nom exact du personnage** qui fait le recyclage, puis clique sur **Enregistrer**.
+2. Dans l'onglet **Paramètres** de l'application, colle la clé puis clique sur **Enregistrer**.
+
+Le personnage se choisit à chaque session, dans le champ **Perso** de l'onglet Recyclage : écris son nom ou choisis-le dans la liste. Un perso est ajouté à la liste dès qu'une photo AVANT est prise avec lui. La liste se gère aussi dans **Paramètres > Persos enregistrés** (ajout, retrait ; retirer un perso ne supprime pas ses sessions). Elle est enregistrée dans `Donnees\persos.json`.
 
 > La clé est enregistrée en clair dans `Donnees\config.json`. **Ne partage jamais ce dossier.** Chaque joueur utilise sa propre clé.
 >
@@ -29,11 +31,13 @@ Fonctionne sous Windows avec PowerShell 5.1. Il n'y a rien à installer.
 
 ## Utilisation
 
-1. Choisis le kit et clique sur **Photo AVANT**.
+1. Choisis le perso et le kit, puis clique sur **Photo AVANT**. Le journal indique combien d'objets recyclables sont dans les sacs du perso, par rareté (ex. : 1 exotique, 4 rares, 9 chefs-d'œuvre...).
 2. Recycle dans le jeu.
 3. Clique sur **Photo APRES + bilan**. L'API de GW2 peut avoir jusqu'à 5 à 10 minutes de retard : l'outil attend que l'inventaire soit mis à jour.
 4. Clique sur **Exporter**. Le fichier est créé dans `Exports\` et son contenu est copié dans le presse-papier.
 5. Envoie ce fichier (ou colle son contenu) à la personne qui tient le tableau de suivi.
+
+Mauvais kit choisi ? Sélectionne le bon kit et refais **Photo APRES + bilan** : tant qu'aucune session n'est enregistrée, la photo AVANT est conservée et c'est le kit sélectionné qui compte. En **Classique**, l'équipement non identifié et les débris recyclables (ferraille, lanières de cuir, ectoplasmes, etc. : les objets dont la description est « Objet recyclable ») sont comptés avec leur rareté. Les autres trophées ne sont jamais comptés.
 
 Conseil : avant la photo AVANT, ne garde dans l'inventaire que ce qui va être recyclé, et ne bouge plus rien jusqu'à la photo APRES.
 
@@ -59,7 +63,7 @@ L'outil existe en **français** et en **anglais**. Choisis la langue dans l'ongl
 Tous les textes sont dans `lang\<code>.json`. Pour ajouter une langue (par exemple l'allemand) :
 
 1. Copie `lang\en.json` en `lang\de.json`.
-2. Traduis les valeurs (jamais les clés). Dans `_meta` : `name` (nom affiché dans la liste), `api_lang` (langue des noms d'objets renvoyés par l'API GW2 : `en`, `fr`, `de`, `es` ou `zh`), `decimal_separator`, `gold_unit`.
+2. Traduis les valeurs (jamais les clés). Dans `_meta` : `name` (nom affiché dans la liste), `api_lang` (langue des noms d'objets renvoyés par l'API GW2 : `en`, `fr`, `de`, `es` ou `zh`), `decimal_separator`, `gold_unit`, `salvage_item_description` (description exacte des débris recyclables dans la langue `api_lang`, par exemple `Wiederverwertbarer Gegenstand` en allemand).
 3. Dans `commands`, tu peux ajouter des noms de commandes dans la nouvelle langue (nom → commande interne).
 
 Aucun code à modifier : la langue apparaît automatiquement dans la liste. Une clé manquante est affichée en anglais.
@@ -67,8 +71,8 @@ Aucun code à modifier : la langue apparaît automatiquement dans la liste. Une 
 ## Ligne de commande (optionnel)
 
 ```powershell
-.\SalvageTool.bat config -Cle TA_CLE -Perso "Nom du perso"
-.\SalvageTool.bat avant -Kit Silver-Fed
+.\SalvageTool.bat config -Cle TA_CLE
+.\SalvageTool.bat avant -Kit Silver-Fed -Perso "Nom du perso"   # -Perso : facultatif, dernier perso utilise sinon
 .\SalvageTool.bat apres
 .\SalvageTool.bat sessions
 .\SalvageTool.bat supprimer -Numero 3

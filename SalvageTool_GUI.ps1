@@ -14,6 +14,7 @@ if ((Test-Path $Ancien) -and -not (Test-Path $Dossier)) { Rename-Item $Ancien 'D
 $FConfig   = Join-Path $Dossier 'config.json'
 $FAvant    = Join-Path $Dossier 'photo_avant.json'
 $FSessions = Join-Path $Dossier 'sessions.json'
+$FPersos   = Join-Path $Dossier 'persos.json'
 $Utf8      = New-Object System.Text.UTF8Encoding($false)
 
 . (Join-Path $Racine 'SalvageTool_Lang.ps1')
@@ -166,33 +167,28 @@ $pRecyclage = Add-Traduit (New-Object Windows.Forms.TabPage) 'gui_tab_salvage'
 $pReglages  = Add-Traduit (New-Object Windows.Forms.TabPage) 'gui_tab_settings'
 $tabs.TabPages.AddRange(@($pRecyclage, $pReglages))
 
-# --- Configuration ---
-$gConf = Add-Traduit (New-Ctrl GroupBox 2 4 834 92 $pRecyclage) 'gui_group_config'
-$lCle = Add-Traduit (New-Ctrl Label 14 28 80 22 $gConf) 'gui_api_key'
-$tCle = New-Ctrl TextBox 96 25 320 24 $gConf
-$tCle.UseSystemPasswordChar = $true
-$lPerso = Add-Traduit (New-Ctrl Label 426 28 70 22 $gConf) 'gui_character'
-$lPerso.TextAlign = 'TopRight'
-$tPerso = New-Ctrl TextBox 498 25 184 24 $gConf
-$bConf = Add-Traduit (New-Ctrl Button 694 23 130 28 $gConf) 'gui_save'
-$lConf = New-Ctrl Label 14 60 810 22 $gConf
-
 # --- Session ---
-$gSess = Add-Traduit (New-Ctrl GroupBox 2 102 834 150 $pRecyclage) 'gui_group_session'
-Add-Traduit (New-Ctrl Label 14 30 40 22 $gSess) 'gui_kit' | Out-Null
-$cKit = New-Ctrl ComboBox 56 27 160 24 $gSess
+$gSess = Add-Traduit (New-Ctrl GroupBox 2 4 834 180 $pRecyclage) 'gui_group_session'
+$lPerso = Add-Traduit (New-Ctrl Label 14 30 72 22 $gSess) 'gui_character'
+# Saisie libre ou choix parmi les persos enregistres
+$cPerso = New-Ctrl ComboBox 88 27 212 24 $gSess
+$cPerso.DropDownStyle = 'DropDown'
+$cPerso.AutoCompleteMode = 'SuggestAppend'
+$cPerso.AutoCompleteSource = 'ListItems'
+$lKitTitre = Add-Traduit (New-Ctrl Label 318 30 44 22 $gSess) 'gui_kit'
+$cKit = New-Ctrl ComboBox 364 27 160 24 $gSess
 $cKit.DropDownStyle = 'DropDownList'
-$lKit = New-Ctrl Label 228 30 596 22 $gSess
+$lKit = New-Ctrl Label 14 60 810 22 $gSess
 $lKit.ForeColor = [Drawing.Color]::DarkSlateBlue
-$bAvant = Add-Traduit (New-Ctrl Button 14 62 250 40 $gSess) 'gui_before'
-$bApres = Add-Traduit (New-Ctrl Button 276 62 250 40 $gSess) 'gui_after'
-$bStop  = Add-Traduit (New-Ctrl Button 538 62 140 40 $gSess) 'gui_stop'
+$bAvant = Add-Traduit (New-Ctrl Button 14 90 250 40 $gSess) 'gui_before'
+$bApres = Add-Traduit (New-Ctrl Button 276 90 250 40 $gSess) 'gui_after'
+$bStop  = Add-Traduit (New-Ctrl Button 538 90 140 40 $gSess) 'gui_stop'
 $bAvant.Font = $bApres.Font = New-Object Drawing.Font('Segoe UI', 10, [Drawing.FontStyle]::Bold)
-$lEtat = New-Ctrl Label 14 112 810 30 $gSess
+$lEtat = New-Ctrl Label 14 140 810 30 $gSess
 
 # --- Sessions ---
-$gList = Add-Traduit (New-Ctrl GroupBox 2 258 834 230 $pRecyclage) 'gui_group_sessions'
-$lv = New-Ctrl ListView 14 24 670 194 $gList
+$gList = Add-Traduit (New-Ctrl GroupBox 2 190 834 298 $pRecyclage) 'gui_group_sessions'
+$lv = New-Ctrl ListView 14 24 670 262 $gList
 $lv.View = 'Details'; $lv.FullRowSelect = $true; $lv.GridLines = $true; $lv.MultiSelect = $false; $lv.HideSelection = $false
 $Colonnes = @(@('gui_col_num', 36), @('gui_col_date', 82), @('gui_col_player', 95), @('gui_col_kit', 90), @('gui_col_items', 52), @('gui_col_gold', 90), @('gui_col_drops', 48), @('gui_col_export', 75), @('gui_col_notes', 95))
 foreach ($col in $Colonnes) { [void]$lv.Columns.Add('', $col[1]) }
@@ -202,21 +198,39 @@ $bSuppr   = Add-Traduit (New-Ctrl Button 694 100 130 32 $gList) 'gui_delete'
 $bDetail  = Add-Traduit (New-Ctrl Button 694 138 130 32 $gList) 'gui_view_drops'
 $bDossier = Add-Traduit (New-Ctrl Button 694 186 130 32 $gList) 'gui_open_folder'
 
+# --- Parametres : cle API ---
+$gConf = Add-Traduit (New-Ctrl GroupBox 2 4 834 88 $pReglages) 'gui_group_config'
+Add-Traduit (New-Ctrl Label 14 30 90 22 $gConf) 'gui_api_key' | Out-Null
+$tCle = New-Ctrl TextBox 106 27 440 24 $gConf
+$tCle.UseSystemPasswordChar = $true
+$bConf = Add-Traduit (New-Ctrl Button 558 25 130 28 $gConf) 'gui_save'
+$lConf = New-Ctrl Label 14 60 810 22 $gConf
+
+# --- Parametres : persos enregistres ---
+$gPersos = Add-Traduit (New-Ctrl GroupBox 2 98 834 142 $pReglages) 'gui_group_characters'
+$lbPersos = New-Ctrl ListBox 14 26 260 104 $gPersos
+$lbPersos.IntegralHeight = $false
+$tNouveau = New-Ctrl TextBox 288 26 250 24 $gPersos
+$bAjout = Add-Traduit (New-Ctrl Button 550 24 130 28 $gPersos) 'gui_char_add'
+$bRetirer = Add-Traduit (New-Ctrl Button 288 60 250 28 $gPersos) 'gui_char_remove'
+$lPersosAide = Add-Traduit (New-Ctrl Label 288 96 536 36 $gPersos) 'gui_char_help'
+$lPersosAide.ForeColor = [Drawing.Color]::Gray
+
 # --- Parametres : langue ---
-$gLangue = Add-Traduit (New-Ctrl GroupBox 2 4 834 70 $pReglages) 'gui_group_language'
-Add-Traduit (New-Ctrl Label 14 31 120 22 $gLangue) 'gui_language' | Out-Null
-$cLangue = New-Ctrl ComboBox 136 27 200 24 $gLangue
+$gLangue = Add-Traduit (New-Ctrl GroupBox 2 246 834 62 $pReglages) 'gui_group_language'
+Add-Traduit (New-Ctrl Label 14 29 120 22 $gLangue) 'gui_language' | Out-Null
+$cLangue = New-Ctrl ComboBox 136 25 200 24 $gLangue
 $cLangue.DropDownStyle = 'DropDownList'
 foreach ($l in $Langues) { [void]$cLangue.Items.Add($l.nom) }
 
 # --- Parametres : mises a jour ---
-$gMaj = Add-Traduit (New-Ctrl GroupBox 2 82 834 170 $pReglages) 'gui_group_updates'
-$lVersion = New-Ctrl Label 14 28 806 22 $gMaj
-$cAutoMaj = Add-Traduit (New-Ctrl CheckBox 14 54 806 24 $gMaj) 'gui_check_on_start'
-$bChercher = Add-Traduit (New-Ctrl Button 14 86 220 32 $gMaj) 'gui_check_now'
-$bMaj = Add-Traduit (New-Ctrl Button 244 86 220 32 $gMaj) 'gui_update_now'
-$lnkNotes = Add-Traduit (New-Ctrl LinkLabel 476 93 344 22 $gMaj) 'gui_release_notes'
-$lMaj = New-Ctrl Label 14 128 806 34 $gMaj
+$gMaj = Add-Traduit (New-Ctrl GroupBox 2 314 834 168 $pReglages) 'gui_group_updates'
+$lVersion = New-Ctrl Label 14 26 806 22 $gMaj
+$cAutoMaj = Add-Traduit (New-Ctrl CheckBox 14 50 806 24 $gMaj) 'gui_check_on_start'
+$bChercher = Add-Traduit (New-Ctrl Button 14 82 220 32 $gMaj) 'gui_check_now'
+$bMaj = Add-Traduit (New-Ctrl Button 244 82 220 32 $gMaj) 'gui_update_now'
+$lnkNotes = Add-Traduit (New-Ctrl LinkLabel 476 89 344 22 $gMaj) 'gui_release_notes'
+$lMaj = New-Ctrl Label 14 122 806 38 $gMaj
 
 # --- Journal ---
 Add-Traduit (New-Ctrl Label 12 530 200 20 $form) 'gui_log' | Out-Null
@@ -251,9 +265,9 @@ function Update-Etat {
     $occupe = $null -ne $script:Runner
 
     if ($cfg) {
-        $lConf.Text = T 'gui_conf_ok' $cfg.perso
+        $lConf.Text = T 'gui_conf_ok'
         $lConf.ForeColor = [Drawing.Color]::Green
-        if (-not $tPerso.Text) { $tPerso.Text = $cfg.perso }
+        if (-not $cPerso.Text -and $cfg.perso) { $cPerso.Text = $cfg.perso }
     } else {
         $lConf.Text = T 'gui_conf_missing'
         $lConf.ForeColor = [Drawing.Color]::DarkOrange
@@ -279,7 +293,7 @@ function Update-Etat {
     $bApres.Enabled = (-not $occupe) -and $avant
     $bStop.Enabled = $occupe
     $bExport.Enabled = $bSuppr.Enabled = -not $occupe
-    $cKit.Enabled = $cLangue.Enabled = -not $occupe
+    $cKit.Enabled = $cPerso.Enabled = $cLangue.Enabled = -not $occupe
     $bMaj.Enabled = (-not $occupe) -and ($null -ne $script:MajDispo)
     $bChercher.Enabled = $null -eq $script:MajPs
 }
@@ -383,6 +397,35 @@ $timerMaj = New-Object Windows.Forms.Timer
 $timerMaj.Interval = 250
 $timerMaj.Add_Tick({ if ($script:MajPs -and $script:MajAsync.IsCompleted) { Complete-RechercheMaj } })
 
+# ---------- Persos enregistres (Donnees\persos.json) ----------
+function Get-Persos {
+    if (Test-Path $FPersos) { return @(Read-JsonFile $FPersos | Where-Object { $_ } | ForEach-Object { [string]$_ }) }
+    # Premiere fois : persos deja utilises (configuration et sessions)
+    $l = @()
+    $cfg = Read-JsonFile $FConfig
+    if ($cfg -and $cfg.perso) { $l += [string]$cfg.perso }
+    foreach ($s in @(Read-JsonFile $FSessions)) { if ($s -and $s.joueur) { $l += [string]$s.joueur } }
+    $l = @($l | Sort-Object -Unique)
+    if ($l.Count) { Save-Persos $l }
+    $l
+}
+function Save-Persos($Liste) {
+    if (-not (Test-Path $Dossier)) { New-Item -ItemType Directory $Dossier | Out-Null }
+    [IO.File]::WriteAllText($FPersos, (ConvertTo-Json -InputObject @($Liste | Sort-Object -Unique)), $Utf8)
+}
+# Recharge la liste du champ Perso et celle de l'onglet Parametres
+function Update-Persos {
+    $persos = @(Get-Persos)
+    $texte = $cPerso.Text
+    $cPerso.BeginUpdate(); $cPerso.Items.Clear()
+    foreach ($p in $persos) { [void]$cPerso.Items.Add($p) }
+    $cPerso.EndUpdate(); $cPerso.Text = $texte
+    $lbPersos.BeginUpdate(); $lbPersos.Items.Clear()
+    foreach ($p in $persos) { [void]$lbPersos.Items.Add($p) }
+    $lbPersos.EndUpdate()
+    $bRetirer.Enabled = $lbPersos.Items.Count -gt 0
+}
+
 function Format-Or($Valeur) { ([string]$Valeur).Replace('.', [string]$script:Lang._meta.decimal_separator) + ' ' + $script:Lang._meta.gold_unit }
 
 function Update-Sessions {
@@ -442,6 +485,12 @@ function Complete-Commande {
         Add-Log (T 'gui_clipboard') ([Drawing.Color]::Green) -Gras
     }
     if ($script:Commande -eq 'config' -and $code -eq 0) { $tCle.Text = '' }
+    # Le backend corrige le nom du perso et l'ajoute aux persos enregistres
+    if ($script:Commande -eq 'before' -and $code -eq 0) {
+        $cfg = Read-JsonFile $FConfig
+        if ($cfg -and $cfg.perso) { $cPerso.Text = $cfg.perso }
+    }
+    Update-Persos
     Update-Etat
     Update-Sessions
 }
@@ -479,19 +528,44 @@ $bConf.Add_Click({
     $cfg = Read-JsonFile $FConfig
     $cle = $tCle.Text.Trim()
     if (-not $cle -and $cfg) { $cle = $cfg.cle }
-    $perso = $tPerso.Text.Trim()
-    if (-not $cle -or -not $perso) { Show-Msg (T 'gui_fill_key') | Out-Null; return }
-    Start-Commande 'config' @('config', '-Cle', (ConvertTo-PsLiteral $cle), '-Perso', (ConvertTo-PsLiteral $perso))
+    if (-not $cle) { Show-Msg (T 'gui_fill_key') | Out-Null; return }
+    Start-Commande 'config' @('config', '-Cle', (ConvertTo-PsLiteral $cle))
 })
 
 $bAvant.Add_Click({
+    $perso = $cPerso.Text.Trim()
+    if (-not $perso) { Show-Msg (T 'gui_fill_character') | Out-Null; [void]$cPerso.Focus(); return }
     if (Test-Path $FAvant) {
         if ((Show-Msg (T 'gui_replace_before') 'YesNo' 'Question') -ne 'Yes') { return }
     }
-    Start-Commande 'before' @('avant', '-Kit', (ConvertTo-PsLiteral $Kits[$cKit.SelectedIndex]))
+    Start-Commande 'before' @('avant', '-Kit', (ConvertTo-PsLiteral $Kits[$cKit.SelectedIndex]), '-Perso', (ConvertTo-PsLiteral $perso))
 })
 
-$bApres.Add_Click({ Start-Commande 'after' @('apres', '-Oui') })
+# Persos enregistres : ajout / suppression (les sessions ne sont pas touchees)
+$ajouterPerso = {
+    $nom = $tNouveau.Text.Trim()
+    if (-not $nom) { return }
+    $persos = @(Get-Persos)
+    if (-not ($persos | Where-Object { $_ -eq $nom })) { Save-Persos (@($persos) + $nom) }
+    $tNouveau.Text = ''
+    Update-Persos
+    $lbPersos.SelectedItem = $nom
+}
+$bAjout.Add_Click($ajouterPerso)
+$tNouveau.Add_KeyDown({ param($s, $e) if ($e.KeyCode -eq 'Return') { $e.SuppressKeyPress = $true; & $ajouterPerso } })
+$retirerPerso = {
+    $nom = [string]$lbPersos.SelectedItem
+    if (-not $nom) { Show-Msg (T 'gui_char_select') | Out-Null; return }
+    Save-Persos @(Get-Persos | Where-Object { $_ -ne $nom })
+    $i = $lbPersos.SelectedIndex
+    Update-Persos
+    if ($lbPersos.Items.Count) { $lbPersos.SelectedIndex = [Math]::Min($i, $lbPersos.Items.Count - 1) }
+}
+$bRetirer.Add_Click($retirerPerso)
+$lbPersos.Add_KeyDown({ param($s, $e) if ($e.KeyCode -eq 'Delete') { & $retirerPerso } })
+
+# Kit actuellement choisi : corrige un mauvais kit choisi a la photo AVANT
+$bApres.Add_Click({ Start-Commande 'after' @('apres', '-Kit', (ConvertTo-PsLiteral $Kits[$cKit.SelectedIndex]), '-Oui') })
 
 $bStop.Add_Click({
     if ($script:Runner) { $script:Runner.Arreter(); Add-Log (T 'gui_stopped') ([Drawing.Color]::DarkOrange) }
@@ -545,7 +619,11 @@ $form.Add_FormClosing({
 
 # Demarrage dans la derniere langue utilisee
 $i = 0; foreach ($l in $Langues) { if ($l.code -eq $script:Langue) { $cLangue.SelectedIndex = $i }; $i++ }
+Update-Persos
 Set-Textes
+# Photo AVANT en attente : on reprend son kit (la photo APRES envoie le kit selectionne)
+$enAttente = Read-JsonFile $FAvant
+if ($enAttente -and $Kits -contains $enAttente.kit) { $cKit.SelectedIndex = [array]::IndexOf($Kits, [string]$enAttente.kit) }
 Add-Log (T 'gui_ready') ([Drawing.Color]::Gray)
 # Recherche de mise a jour au lancement, si l'utilisateur ne l'a pas desactivee
 if ($script:Reglages.check_updates) { $form.Add_Shown({ Start-RechercheMaj $true }) }

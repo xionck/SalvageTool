@@ -2,9 +2,9 @@
   SalvageTool - suivi de recyclage GW2 / GW2 salvage tracker.
   Photo de l'inventaire avant / apres une session de recyclage.
   Commandes (FR / EN) :
-    config   -Cle <cle API> -Perso "<nom du perso>"      | config -Key <key> -Character "<name>"
-    avant    -Kit Silver-Fed | Runecrafter | Copper-Fed | Classique   | before -Kit ...
-    apres                                                 | after
+    config   -Cle <cle API> [-Perso "<nom du perso>"]    | config -Key <key> [-Character "<name>"]
+    avant    -Kit Silver-Fed | Runecrafter | Copper-Fed | Classique [-Perso "<nom>"]   | before -Kit ... [-Character ...]
+    apres [-Kit ...]                                      | after [-Kit ...]
     sessions                                              | sessions
     supprimer -Numero <n>                                 | delete -Number <n>
     export   [-Tout]                                      | export [-All]
@@ -43,6 +43,7 @@ if ((Test-Path $Ancien) -and -not (Test-Path $Dossier)) { Rename-Item $Ancien 'D
 $FConfig  = Join-Path $Dossier 'config.json'
 $FAvant   = Join-Path $Dossier 'photo_avant.json'
 $FSessions = Join-Path $Dossier 'sessions.json'
+$FPersos  = Join-Path $Dossier 'persos.json'
 $Api      = 'https://api.guildwars2.com'
 $KitsValides = @('Silver-Fed', 'Runecrafter', 'Copper-Fed', 'Classique')
 # Mode Classique : rares (et exotiques) au Silver-Fed, chefs-d'oeuvre au Runecrafter, raffines et simples au Copper-Fed
@@ -129,12 +130,13 @@ function Get-Photo($Cfg) {
     $perso = [Uri]::EscapeDataString($Cfg.perso)
     $inv = Invoke-Gw2 "/v2/characters/$perso/inventory" $Cfg.cle
     foreach ($sac in $inv.bags) { if ($sac) { foreach ($s in $sac.inventory) { & $ajout $s } } }
+    $sacs = $stock.Clone()   # sacs du perso seuls (rapport de la photo AVANT)
     foreach ($s in (Invoke-Gw2 '/v2/account/inventory' $Cfg.cle)) { & $ajout $s }
     foreach ($s in (Invoke-Gw2 '/v2/account/bank' $Cfg.cle)) { & $ajout $s }
     foreach ($s in (Invoke-Gw2 '/v2/account/materials' $Cfg.cle)) { if ($s.count -gt 0) { & $ajout $s } }
     $or = 0
     foreach ($w in (Invoke-Gw2 '/v2/account/wallet' $Cfg.cle)) { if ($w.id -eq 1) { $or = [long]$w.value } }
-    [pscustomobject]@{ date = (Get-Date).ToString('yyyy-MM-dd HH:mm'); or = $or; stock = $stock }
+    [pscustomobject]@{ date = (Get-Date).ToString('yyyy-MM-dd HH:mm'); or = $or; stock = $stock; sacs = $sacs }
 }
 
 function ConvertTo-Hash($o) {
@@ -154,6 +156,39 @@ function Get-Objets($Ids) {
     $infos
 }
 
+# Nom exact du perso sur le compte, sinon erreur avec la liste des persos du compte
+function Resolve-Perso([string]$Nom, [string]$Token) {
+    # ForEach-Object deplie le tableau JSON (PowerShell 5.1 le renvoie en un seul objet)
+    $persos = @(Invoke-Gw2 '/v2/characters' $Token | ForEach-Object { $_ })
+    $trouve = $persos | Where-Object { $_ -eq $Nom.Trim() } | Select-Object -First 1
+    if (-not $trouve) { throw (T 'char_not_found' ($persos -join ', ')) }
+    [string]$trouve
+}
+
+# Persos enregistres (Donnees\persos.json) : proposes dans la liste de l'interface
+function Add-PersoConnu([string]$Nom) {
+    $liste = @()
+    if (Test-Path $FPersos) { $liste = @(Read-Json $FPersos | Where-Object { $_ }) }
+    if ($liste -contains $Nom) { return }
+    $liste = @(@($liste) + $Nom | Sort-Object)
+    [IO.File]::WriteAllText($FPersos, (ConvertTo-Json -InputObject $liste), $Utf8)
+}
+
+# Objet qu'un kit peut recycler : equipement, equipement non identifie, debris recyclables
+# (metal, cuir, tissu...). Un debris est un trophee dont la description est "Salvage Item"
+# dans la langue de l'API (_meta.salvage_item_description) : les autres trophees ne comptent pas.
+$IdsNonIdentifie = @(85016, 84731, 83008)   # Piece of (Common / - / Rare) Unidentified Gear
+$DescDebris = @('Salvage Item', [string]$Lang._meta.salvage_item_description) | Where-Object { $_ }
+function Test-Recyclable($o) {
+    if (-not $o -or $o.flags -contains 'NoSalvage' -or $Raretes -notcontains [string]$o.rarity) { return $false }
+    ($TypesEquipement -contains $o.type) -or ($IdsNonIdentifie -contains [int]$o.id) -or
+        ($o.type -eq 'Trophy' -and $DescDebris -contains ([string]$o.description).Trim())
+}
+# "3 exotiques, 18 rares, ..." dans l'ordre des raretes
+function Format-Raretes($ParRarete) {
+    ($Raretes | Where-Object { $ParRarete.Contains($_) } | ForEach-Object { "$($ParRarete[$_]) $(Get-RareteNom $_)" }) -join ', '
+}
+
 function Get-Sessions {
     if (Test-Path $FSessions) { @(Read-Json $FSessions) } else { @() }
 }
@@ -165,24 +200,47 @@ if ($Kit) { $k = Resolve-Alias $Kit 'kits' $KitsValides; if ($k) { $Kit = $k } }
 switch ($Cmd) {
 
     'config' {
-        if (-not $Cle -or -not $Perso) { throw (T 'usage_config') }
+        # -Cle seule : change la cle et garde le perso ; -Perso seul : change le perso et garde la cle
+        $ancien = if (Test-Path $FConfig) { Read-Json $FConfig } else { $null }
+        if (-not $Cle -and $ancien) { $Cle = $ancien.cle }
+        if (-not $Cle) { throw (T 'usage_config') }
         $info = Invoke-Gw2 '/v2/tokeninfo' $Cle
         $manque = @('account', 'characters', 'inventories', 'wallet') | Where-Object { $info.permissions -notcontains $_ }
         if ($manque) { throw (T 'missing_perms' ($manque -join ', ')) }
-        $persos = Invoke-Gw2 '/v2/characters' $Cle
-        if ($persos -notcontains $Perso) { throw (T 'char_not_found' ($persos -join ', ')) }
-        Write-Json $FConfig @{ cle = $Cle; perso = $Perso }
-        Out-Msg (T 'config_saved' $info.name $Perso) 'ok'
+        if ($Perso) { $Perso = Resolve-Perso $Perso $Cle; Add-PersoConnu $Perso }
+        elseif ($ancien) { $Perso = $ancien.perso }
+        Write-Json $FConfig @{ cle = $Cle; perso = [string]$Perso }
+        if ($Perso) { Out-Msg (T 'config_saved' $info.name $Perso) 'ok' } else { Out-Msg (T 'config_saved_key' $info.name) 'ok' }
     }
 
     'avant' {
         if ($KitsValides -notcontains $Kit) { throw (T 'kit_required' (($KitsValides | ForEach-Object { Get-KitNom $_ }) -join ' | ')) }
         $cfg = Get-Config
+        # Perso choisi pour cette session (sinon le dernier utilise), retenu pour la prochaine fois
+        if ($Perso) {
+            $cfg.perso = Resolve-Perso $Perso $cfg.cle
+            Write-Json $FConfig @{ cle = $cfg.cle; perso = $cfg.perso }
+        }
+        if (-not $cfg.perso) { throw (T 'need_character') }
+        Add-PersoConnu $cfg.perso
         $photo = Get-Photo $cfg
+        $sacs = $photo.sacs
+        $photo.PSObject.Properties.Remove('sacs')
         $photo | Add-Member kit $Kit
         $photo | Add-Member joueur $cfg.perso
         Write-Json $FAvant $photo
         Out-Msg (T 'before_taken' (Get-KitNom $Kit) $photo.stock.Count) 'ok'
+        # Rapport : objets recyclables dans les sacs du perso, par rarete
+        $parRarete = [ordered]@{}; $total = 0
+        if ($sacs.Count) {
+            $infos = Get-Objets $sacs.Keys
+            foreach ($k in $sacs.Keys) {
+                $o = $infos[$k]
+                if (Test-Recyclable $o) { $parRarete[[string]$o.rarity] = [int]$parRarete[[string]$o.rarity] + $sacs[$k]; $total += $sacs[$k] }
+            }
+        }
+        if ($total) { Out-Msg (T 'before_salvageable' $cfg.perso $total (Format-Raretes $parRarete)) 'info' }
+        else { Out-Msg (T 'before_no_salvageable' $cfg.perso) 'warn' }
         if ($Kit -eq 'Classique') { Out-Msg (T 'salvage_classic') } else { Out-Msg (T 'salvage_kit') }
         Out-Msg (T 'api_delay')
     }
@@ -191,6 +249,13 @@ switch ($Cmd) {
         if (-not (Test-Path $FAvant)) { throw (T 'no_before') }
         $cfg = Get-Config
         $avant = Read-Json $FAvant
+        # La photo APRES porte sur le perso de la photo AVANT
+        if ($avant.joueur) { $cfg.perso = $avant.joueur }
+        # -Kit : corrige le kit choisi a la photo AVANT (garde pour une nouvelle photo APRES)
+        if ($Kit) {
+            if ($KitsValides -notcontains $Kit) { throw (T 'kit_required' (($KitsValides | ForEach-Object { Get-KitNom $_ }) -join ' | ')) }
+            if ($Kit -ne $avant.kit) { $avant.kit = $Kit; Write-Json $FAvant $avant }
+        }
         $sAvant = ConvertTo-Hash $avant.stock
         $debut = Get-Date
         while ($true) {
@@ -215,18 +280,21 @@ switch ($Cmd) {
 
         $infos = Get-Objets $diff.Keys
         $classique = $avant.kit -eq 'Classique'
-        $exotiques = 0; $gains = @(); $autresPertes = @(); $parRarete = [ordered]@{}
+        $exotiques = 0; $gains = @(); $autresPertes = @(); $parRarete = [ordered]@{}; $recyclablesIgnores = 0
         foreach ($k in $diff.Keys) {
             $o = $infos[$k]
             $nom = if ($o) { $o.name } else { "ID $k" }
             if ($diff[$k] -lt 0) {
-                $estEquipement = $o -and $TypesEquipement -contains $o.type
-                $compte = $estEquipement -and ($(if ($classique) { $Raretes -contains [string]$o.rarity } else { $o.rarity -eq 'Exotic' }))
+                $recyclable = Test-Recyclable $o
+                $compte = $recyclable -and ($(if ($classique) { $true } else { $o.rarity -eq 'Exotic' -and $TypesEquipement -contains $o.type }))
                 if ($compte) {
                     $exotiques += - $diff[$k]
                     $parRarete[[string]$o.rarity] = [int]$parRarete[[string]$o.rarity] - $diff[$k]
                 }
-                else { $autresPertes += "$(- $diff[$k]) x $nom" }
+                else {
+                    $autresPertes += "$(- $diff[$k]) x $nom"
+                    if ($recyclable) { $recyclablesIgnores += - $diff[$k] }
+                }
             } else {
                 $gains += [pscustomobject]@{ id = [int]$k; nom = $nom; quantite = $diff[$k] }
             }
@@ -234,7 +302,7 @@ switch ($Cmd) {
         $orDepense = [Math]::Round(($avant.or - $apres.or) / 10000, 4)
         $unite = $Lang._meta.gold_unit
 
-        $detail = ($Raretes | Where-Object { $parRarete.Contains($_) } | ForEach-Object { "$($parRarete[$_]) $(Get-RareteNom $_)" }) -join ', '
+        $detail = Format-Raretes $parRarete
         $libelle = if ($classique) { T 'label_classic' $detail } else { T 'label_exotic' }
 
         Out-Msg ''
@@ -249,7 +317,11 @@ switch ($Cmd) {
             Out-Msg (T 'other_losses') 'warn'
             $autresPertes | ForEach-Object { Out-Msg "  - $_" 'warn' }
         }
-        if ($exotiques -eq 0) { Out-Msg (T 'none_salvaged') 'warn'; return }
+        if ($exotiques -eq 0) {
+            Out-Msg (T 'none_salvaged') 'warn'
+            if (-not $classique -and $recyclablesIgnores) { Out-Msg (T 'hint_classic' $recyclablesIgnores (Get-KitNom 'Classique')) 'warn' }
+            return
+        }
 
         $rep = if ($Oui) { 'y' } else { Read-Host (T 'confirm_save') }
         if (-not $Oui -and $rep -notmatch (T 'yes_pattern')) { Out-Msg (T 'not_saved'); return }
