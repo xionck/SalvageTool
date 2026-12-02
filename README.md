@@ -73,6 +73,8 @@ Aucun code à modifier : la langue apparaît automatiquement dans la liste. Une 
 
 ## Ligne de commande (optionnel)
 
+Pour le développement, depuis une copie du dépôt : `SalvageTool.bat` n'est pas dans le zip des Releases. Avec le zip, remplace `.\SalvageTool.bat` par `powershell -ExecutionPolicy Bypass -File .\SalvageTool.ps1`.
+
 ```powershell
 .\SalvageTool.bat config -Cle TA_CLE
 .\SalvageTool.bat avant -Kit Classique -Perso "Nom du perso"   # -Perso : facultatif, dernier perso utilise sinon
@@ -87,19 +89,23 @@ Aucun code à modifier : la langue apparaît automatiquement dans la liste. Une 
 
 ## Contenu du dépôt
 
-| Fichier | Rôle |
-|---|---|
-| `SalvageTool.ps1` | Script principal : appels à l'API, photos, bilans, exports |
-| `SalvageTool_GUI.ps1` | Interface graphique (WinForms) |
-| `SalvageTool_Lang.ps1` | Chargement des langues et de la dernière langue utilisée |
-| `SalvageTool_Update.ps1` | Paramètres et mise à jour depuis les Releases GitHub |
-| `VERSION` | Version installée (doit correspondre au tag de la Release) |
-| `publier.bat` / `publier.ps1` | Sort une nouvelle version (incrément de `VERSION`, push de `release`) |
-| `release.ps1` | Construit le zip et son empreinte (utilisé par GitHub Actions) |
-| `.github/workflows/release.yml` | Publie la Release à chaque push sur `release` |
-| `lang/*.json` | Textes de chaque langue (`fr.json`, `en.json`, ...) |
-| `SalvageTool.bat` | Raccourci pour la ligne de commande |
-| `launcher/SalvageTool.cs` | Source du lanceur `SalvageTool.exe` |
+La colonne **Zip** indique les fichiers livrés dans la Release : seulement ce qu'il faut pour utiliser `SalvageTool.exe` (liste `$Contenu` de `release.ps1`).
+
+| Fichier | Zip | Rôle |
+|---|---|---|
+| `SalvageTool.exe` | oui | Lanceur (compilé depuis `launcher/SalvageTool.cs`, pas versionné) |
+| `SalvageTool.ps1` | oui | Script principal : appels à l'API, photos, bilans, exports |
+| `SalvageTool_GUI.ps1` | oui | Interface graphique (WinForms) |
+| `SalvageTool_Lang.ps1` | oui | Chargement des langues et de la dernière langue utilisée |
+| `SalvageTool_Update.ps1` | oui | Paramètres et mise à jour depuis les Releases GitHub |
+| `VERSION` | oui | Version installée (doit correspondre au tag de la Release) |
+| `lang/*.json` | oui | Textes de chaque langue (`fr.json`, `en.json`, ...) |
+| `SalvageTool.bat` | non | Raccourci pour la ligne de commande |
+| `publier.bat` / `publier.ps1` | non | Sort une nouvelle version (incrément de `VERSION`, push de `release`) |
+| `release.ps1` | non | Construit le zip et son empreinte (utilisé par GitHub Actions) |
+| `.github/workflows/release.yml` | non | Publie la Release à chaque push sur `release` |
+| `launcher/SalvageTool.cs` | non | Source du lanceur `SalvageTool.exe` |
+| `README.md` | non | Cette documentation |
 
 ## Compiler le lanceur
 

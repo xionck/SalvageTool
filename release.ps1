@@ -10,9 +10,17 @@ $Racine = $PSScriptRoot
 $Version = ([IO.File]::ReadAllText((Join-Path $Racine 'VERSION'))).Trim()
 if ($Version -notmatch '^\d+\.\d+(\.\d+)?$') { throw "VERSION invalide : $Version" }
 
-# Fichiers distribues (tout le reste du depot n'est pas livre)
+# Fichiers distribues : uniquement ce qu'il faut pour utiliser SalvageTool.exe.
+# Tout le reste du depot (README, SalvageTool.bat, publier/release, launcher, workflow) n'est pas livre.
+#   SalvageTool.exe         lanceur (demarre SalvageTool_GUI.ps1)
+#   SalvageTool_GUI.ps1     interface ; lance SalvageTool.ps1, charge _Lang et _Update
+#   SalvageTool.ps1         photos, bilans, exports
+#   SalvageTool_Lang.ps1    langues
+#   SalvageTool_Update.ps1  reglages et mises a jour
+#   VERSION                 version installee (comparee aux Releases)
+#   lang                    textes de chaque langue
 $Contenu = @('SalvageTool.exe', 'SalvageTool.ps1', 'SalvageTool_GUI.ps1', 'SalvageTool_Lang.ps1',
-             'SalvageTool_Update.ps1', 'SalvageTool.bat', 'VERSION', 'lang')
+             'SalvageTool_Update.ps1', 'VERSION', 'lang')
 
 # 1. Lanceur
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
