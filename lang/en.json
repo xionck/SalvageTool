@@ -138,6 +138,10 @@
     "gui_close_running": "An operation is running. Close anyway? (the BEFORE snapshot is kept)",
     "gui_ready": "Ready. Steps: BEFORE snapshot -> salvage in game -> AFTER snapshot -> Export.",
 
+    "gui_btn_ok": "OK",
+    "gui_btn_yes": "Yes",
+    "gui_btn_no": "No",
+
     "gui_tab_salvage": "Salvage",
     "gui_tab_settings": "Settings",
     "gui_group_language": "Language",

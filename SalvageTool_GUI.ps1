@@ -68,8 +68,72 @@ function Read-JsonFile($Chemin) {
     ConvertFrom-Json ([IO.File]::ReadAllText($Chemin, $Utf8)) | ForEach-Object { $_ }
 }
 function ConvertTo-PsLiteral([string]$s) { "'" + ($s -replace "'", "''") + "'" }
-function Show-Msg([string]$Texte, [string]$Boutons = 'OK', [string]$Icone = 'None', [string]$Titre = 'GW2') {
-    [Windows.Forms.MessageBox]::Show($Texte, $Titre, $Boutons, $Icone)
+# Boite de message dont les boutons sont traduits (MessageBox suit la langue de Windows).
+# $Boutons : 'OK' ou 'YesNo'. Renvoie 'OK', 'Yes', 'No' ou 'Cancel' (fermeture par la croix).
+function Show-Msg([string]$Texte, [string]$Boutons = 'OK', [string]$Icone = 'None', [string]$Titre = 'SalvageTool') {
+    $d = New-Object Windows.Forms.Form
+    $d.Text = $Titre
+    $d.Font = $police
+    $d.FormBorderStyle = 'FixedDialog'
+    $d.MinimizeBox = $d.MaximizeBox = $false
+    $d.ShowInTaskbar = $false
+    $d.StartPosition = if ($form.Visible) { 'CenterParent' } else { 'CenterScreen' }
+
+    $x = 16
+    $icones = @{ Question = [Drawing.SystemIcons]::Question; Warning = [Drawing.SystemIcons]::Warning
+                 Error = [Drawing.SystemIcons]::Error; Information = [Drawing.SystemIcons]::Information }
+    if ($icones.ContainsKey($Icone)) {
+        $pic = New-Object Windows.Forms.PictureBox
+        $pic.Location = New-Object Drawing.Point(16, 16)
+        $pic.Size = New-Object Drawing.Size(32, 32)
+        $pic.Image = $icones[$Icone].ToBitmap()
+        $d.Controls.Add($pic)
+        $x = 62
+    }
+
+    # Texte : largeur limitee, defilement si tres long (ex. liste des drops)
+    $largeurMax = 480
+    $lbl = New-Object Windows.Forms.Label
+    $lbl.Font = $police
+    $lbl.AutoSize = $true
+    $lbl.MaximumSize = New-Object Drawing.Size($largeurMax, 0)
+    $lbl.Text = $Texte
+    $mesure = $lbl.GetPreferredSize((New-Object Drawing.Size($largeurMax, 0)))
+    $panneau = New-Object Windows.Forms.Panel
+    $panneau.Location = New-Object Drawing.Point($x, 20)
+    $panneau.AutoScroll = $true
+    $hauteur = [Math]::Min($mesure.Height + 2, 420)
+    $largeur = [Math]::Max($mesure.Width + 2, 240)
+    if ($mesure.Height + 2 -gt 420) { $largeur += [Windows.Forms.SystemInformation]::VerticalScrollBarWidth }
+    $panneau.Size = New-Object Drawing.Size($largeur, $hauteur)
+    $panneau.Controls.Add($lbl)
+    $d.Controls.Add($panneau)
+
+    # (affectations dans les branches : un "if" renvoyant le tableau l'aplatirait)
+    if ($Boutons -eq 'YesNo') { $liste = @(@('Yes', 'gui_btn_yes'), @('No', 'gui_btn_no')) }
+    else { $liste = @(, @('OK', 'gui_btn_ok')) }
+    $wB = 100; $hB = 30; $ecart = 8
+    $largeurTotale = [Math]::Max($x + $largeur + 16, 16 + $liste.Count * ($wB + $ecart) + 8)
+    $yB = 20 + [Math]::Max($hauteur, 32) + 18
+    $bx = $largeurTotale - 16 - $liste.Count * $wB - ($liste.Count - 1) * $ecart
+    $btns = @()
+    foreach ($b in $liste) {
+        $btn = New-Object Windows.Forms.Button
+        $btn.Text = T $b[1]
+        $btn.Location = New-Object Drawing.Point($bx, $yB)
+        $btn.Size = New-Object Drawing.Size($wB, $hB)
+        $btn.DialogResult = [Windows.Forms.DialogResult]$b[0]
+        $d.Controls.Add($btn)
+        $btns += $btn
+        $bx += $wB + $ecart
+    }
+    $d.AcceptButton = $btns[0]
+    $d.CancelButton = $btns[-1]
+    $d.ClientSize = New-Object Drawing.Size($largeurTotale, ($yB + $hB + 14))
+
+    $r = if ($form.Visible) { $d.ShowDialog($form) } else { $d.ShowDialog() }
+    $d.Dispose()
+    $r.ToString()
 }
 
 # Identifiants internes des kits (les noms affiches viennent de la langue)

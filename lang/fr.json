@@ -137,6 +137,10 @@
     "gui_close_running": "Une opération est en cours. Fermer quand même ? (la photo AVANT est conservée)",
     "gui_ready": "Prêt. Étapes : Photo AVANT -> recycle en jeu -> Photo APRÈS -> Exporter.",
 
+    "gui_btn_ok": "OK",
+    "gui_btn_yes": "Oui",
+    "gui_btn_no": "Non",
+
     "gui_tab_salvage": "Recyclage",
     "gui_tab_settings": "Paramètres",
     "gui_group_language": "Langue",
