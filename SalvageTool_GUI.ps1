@@ -137,8 +137,10 @@ function Show-Msg([string]$Texte, [string]$Boutons = 'OK', [string]$Icone = 'Non
     $r.ToString()
 }
 
-# Identifiants internes des kits (les noms affiches viennent de la langue)
-$Kits = @('Silver-Fed', 'Runecrafter', 'Copper-Fed', 'Classique')
+# Identifiants internes (les noms affiches viennent de la langue).
+# Methode : Classique (mixte) ou un seul kit sur un seul type d'objets.
+$Kits = @('Silver-Fed', 'Runecrafter', 'Copper-Fed', 'Black-Lion', 'Ascended')
+$Types = @('Exotic', 'Rare', 'Masterwork', 'Fine', 'Ascended')
 
 # ---------- Fenetre ----------
 $police = New-Object Drawing.Font('Segoe UI', 9.5)
@@ -168,29 +170,35 @@ $pReglages  = Add-Traduit (New-Object Windows.Forms.TabPage) 'gui_tab_settings'
 $tabs.TabPages.AddRange(@($pRecyclage, $pReglages))
 
 # --- Session ---
-$gSess = Add-Traduit (New-Ctrl GroupBox 2 4 834 180 $pRecyclage) 'gui_group_session'
+$gSess = Add-Traduit (New-Ctrl GroupBox 2 4 834 200 $pRecyclage) 'gui_group_session'
 $lPerso = Add-Traduit (New-Ctrl Label 14 30 72 22 $gSess) 'gui_character'
 # Saisie libre ou choix parmi les persos enregistres
 $cPerso = New-Ctrl ComboBox 88 27 212 24 $gSess
 $cPerso.DropDownStyle = 'DropDown'
 $cPerso.AutoCompleteMode = 'SuggestAppend'
 $cPerso.AutoCompleteSource = 'ListItems'
-$lKitTitre = Add-Traduit (New-Ctrl Label 318 30 44 22 $gSess) 'gui_kit'
-$cKit = New-Ctrl ComboBox 364 27 160 24 $gSess
+$lMethodeTitre = Add-Traduit (New-Ctrl Label 318 30 80 22 $gSess) 'gui_method'
+$cMethode = New-Ctrl ComboBox 400 27 200 24 $gSess
+$cMethode.DropDownStyle = 'DropDownList'
+$lKitTitre = Add-Traduit (New-Ctrl Label 14 61 72 22 $gSess) 'gui_kit'
+$cKit = New-Ctrl ComboBox 88 58 212 24 $gSess
 $cKit.DropDownStyle = 'DropDownList'
-$lKit = New-Ctrl Label 14 60 810 22 $gSess
+$lTypeTitre = Add-Traduit (New-Ctrl Label 318 61 80 22 $gSess) 'gui_type'
+$cType = New-Ctrl ComboBox 400 58 200 24 $gSess
+$cType.DropDownStyle = 'DropDownList'
+$lKit = New-Ctrl Label 14 90 810 22 $gSess
 $lKit.ForeColor = [Drawing.Color]::DarkSlateBlue
-$bAvant = Add-Traduit (New-Ctrl Button 14 90 250 40 $gSess) 'gui_before'
-$bApres = Add-Traduit (New-Ctrl Button 276 90 250 40 $gSess) 'gui_after'
-$bStop  = Add-Traduit (New-Ctrl Button 538 90 140 40 $gSess) 'gui_stop'
+$bAvant = Add-Traduit (New-Ctrl Button 14 116 250 40 $gSess) 'gui_before'
+$bApres = Add-Traduit (New-Ctrl Button 276 116 250 40 $gSess) 'gui_after'
+$bStop  = Add-Traduit (New-Ctrl Button 538 116 140 40 $gSess) 'gui_stop'
 $bAvant.Font = $bApres.Font = New-Object Drawing.Font('Segoe UI', 10, [Drawing.FontStyle]::Bold)
-$lEtat = New-Ctrl Label 14 140 810 30 $gSess
+$lEtat = New-Ctrl Label 14 164 810 30 $gSess
 
 # --- Sessions ---
-$gList = Add-Traduit (New-Ctrl GroupBox 2 190 834 298 $pRecyclage) 'gui_group_sessions'
-$lv = New-Ctrl ListView 14 24 670 262 $gList
+$gList = Add-Traduit (New-Ctrl GroupBox 2 210 834 278 $pRecyclage) 'gui_group_sessions'
+$lv = New-Ctrl ListView 14 24 670 242 $gList
 $lv.View = 'Details'; $lv.FullRowSelect = $true; $lv.GridLines = $true; $lv.MultiSelect = $false; $lv.HideSelection = $false
-$Colonnes = @(@('gui_col_num', 36), @('gui_col_date', 82), @('gui_col_player', 95), @('gui_col_kit', 90), @('gui_col_items', 52), @('gui_col_gold', 90), @('gui_col_drops', 48), @('gui_col_export', 75), @('gui_col_notes', 95))
+$Colonnes = @(@('gui_col_num', 36), @('gui_col_date', 82), @('gui_col_player', 80), @('gui_col_kit', 180), @('gui_col_items', 52), @('gui_col_gold', 75), @('gui_col_drops', 48), @('gui_col_export', 70), @('gui_col_notes', 40))
 foreach ($col in $Colonnes) { [void]$lv.Columns.Add('', $col[1]) }
 $bExport  = Add-Traduit (New-Ctrl Button 694 24 130 40 $gList) 'gui_export'
 $cTout    = Add-Traduit (New-Ctrl CheckBox 696 68 130 22 $gList) 'gui_export_all'
@@ -278,7 +286,7 @@ function Update-Etat {
         $lEtat.Text = T 'gui_state_running' (T "gui_cmd_$($script:Commande)") ([int][Math]::Floor($s / 60)) ($s % 60)
         $lEtat.ForeColor = [Drawing.Color]::DarkBlue
     } elseif ($avant) {
-        $lEtat.Text = T 'gui_state_before' $avant.date (Get-KitNom $avant.kit)
+        $lEtat.Text = T 'gui_state_before' $avant.date (Get-MethodeNom $avant.kit $avant.type)
         $lEtat.ForeColor = [Drawing.Color]::DarkGreen
     } elseif ($cfg) {
         $lEtat.Text = T 'gui_state_ready'
@@ -293,7 +301,8 @@ function Update-Etat {
     $bApres.Enabled = (-not $occupe) -and $avant
     $bStop.Enabled = $occupe
     $bExport.Enabled = $bSuppr.Enabled = -not $occupe
-    $cKit.Enabled = $cPerso.Enabled = $cLangue.Enabled = -not $occupe
+    $cMethode.Enabled = $cPerso.Enabled = $cLangue.Enabled = -not $occupe
+    $cKit.Enabled = $cType.Enabled = (-not $occupe) -and $cMethode.SelectedIndex -eq 1
     $bMaj.Enabled = (-not $occupe) -and ($null -ne $script:MajDispo)
     $bChercher.Enabled = $null -eq $script:MajPs
 }
@@ -435,7 +444,7 @@ function Update-Sessions {
         if ($null -eq $s) { continue }
         $it = New-Object Windows.Forms.ListViewItem([string]$s.numero)
         $statut = if ($s.exportee) { T 'status_exported' } else { T 'status_to_export' }
-        foreach ($v in @($s.date, $s.joueur, (Get-KitNom $s.kit), $s.exotiques, (Format-Or $s.or_depense), @($s.drops).Count, $statut, $s.notes)) {
+        foreach ($v in @($s.date, $s.joueur, (Get-MethodeNom $s.kit $s.type), $s.exotiques, (Format-Or $s.or_depense), @($s.drops).Count, $statut, $s.notes)) {
             [void]$it.SubItems.Add([string]$v)
         }
         if (-not $s.exportee) { $it.ForeColor = [Drawing.Color]::DarkBlue }
@@ -445,16 +454,51 @@ function Update-Sessions {
     $lv.EndUpdate()
 }
 
+# Remplit une liste deroulante en gardant l'element choisi
+function Set-Liste($Combo, [string[]]$Libelles) {
+    $sel = [Math]::Max(0, $Combo.SelectedIndex)
+    $Combo.Items.Clear()
+    foreach ($x in $Libelles) { [void]$Combo.Items.Add($x) }
+    $Combo.SelectedIndex = $sel
+}
+
+# Methode choisie : kit interne ('Classique' en mode mixte) et type d'objets ('' en Classique)
+function Get-MethodeChoisie {
+    if ($cMethode.SelectedIndex -ne 1) { return @('Classique', '') }
+    @($Kits[[Math]::Max(0, $cKit.SelectedIndex)], $Types[[Math]::Max(0, $cType.SelectedIndex)])
+}
+# Arguments -Kit / -Type pour SalvageTool.ps1
+function Get-ArgsMethode {
+    $m = Get-MethodeChoisie
+    if ($m[0] -eq 'Classique') { return @('-Kit', 'Classique') }
+    @('-Kit', (ConvertTo-PsLiteral $m[0]), '-Type', (ConvertTo-PsLiteral $m[1]))
+}
+# Description de la methode + kit / type actifs seulement pour un seul kit
+function Update-Methode {
+    $m = Get-MethodeChoisie
+    if ($m[0] -eq 'Classique') { $lKit.Text = $script:Lang.kit_desc['Classique'] }
+    else { $lKit.Text = $script:Lang.kit_desc['single'] -f $script:Lang.rarities[$m[1]], (Get-KitNom $m[0]) }
+    $cKit.Enabled = $cType.Enabled = ($null -eq $script:Runner) -and $cMethode.SelectedIndex -eq 1
+}
+# Selectionne une methode (photo AVANT en attente)
+function Select-Methode([string]$Kit, [string]$Type) {
+    if ($Kit -eq 'Classique') { $cMethode.SelectedIndex = 0; return }
+    if ($Kits -notcontains $Kit) { return }
+    $cMethode.SelectedIndex = 1
+    $cKit.SelectedIndex = [array]::IndexOf($Kits, $Kit)
+    if (-not $Type) { $Type = 'Exotic' }
+    if ($Types -contains $Type) { $cType.SelectedIndex = [array]::IndexOf($Types, $Type) }
+}
+
 # Applique la langue courante a toute la fenetre
 function Set-Textes {
     $form.Text = T 'gui_title'
     foreach ($c in $Traduits.Keys) { $c.Text = T $Traduits[$c] }
     for ($i = 0; $i -lt $Colonnes.Count; $i++) { $lv.Columns[$i].Text = T $Colonnes[$i][0] }
-    $sel = [Math]::Max(0, $cKit.SelectedIndex)
-    $cKit.Items.Clear()
-    foreach ($k in $Kits) { [void]$cKit.Items.Add((Get-KitNom $k)) }
-    $cKit.SelectedIndex = $sel
-    $lKit.Text = $script:Lang.kit_desc[$Kits[$cKit.SelectedIndex]]
+    Set-Liste $cMethode @((T 'gui_method_classic'), (T 'gui_method_single'))
+    Set-Liste $cKit @($Kits | ForEach-Object { Get-KitNom $_ })
+    Set-Liste $cType @($Types | ForEach-Object { Get-TypeNom $_ })
+    Update-Methode
     Update-Etat
     Update-Sessions
     Update-MajUi
@@ -513,7 +557,7 @@ $timer.Add_Tick({
 })
 
 # ---------- Actions ----------
-$cKit.Add_SelectedIndexChanged({ if ($cKit.SelectedIndex -ge 0) { $lKit.Text = $script:Lang.kit_desc[$Kits[$cKit.SelectedIndex]] } })
+foreach ($c in @($cMethode, $cKit, $cType)) { $c.Add_SelectedIndexChanged({ Update-Methode }) }
 
 $cLangue.Add_SelectedIndexChanged({
     $code = $Langues[$cLangue.SelectedIndex].code
@@ -538,7 +582,7 @@ $bAvant.Add_Click({
     if (Test-Path $FAvant) {
         if ((Show-Msg (T 'gui_replace_before') 'YesNo' 'Question') -ne 'Yes') { return }
     }
-    Start-Commande 'before' @('avant', '-Kit', (ConvertTo-PsLiteral $Kits[$cKit.SelectedIndex]), '-Perso', (ConvertTo-PsLiteral $perso))
+    Start-Commande 'before' (@('avant') + (Get-ArgsMethode) + @('-Perso', (ConvertTo-PsLiteral $perso)))
 })
 
 # Persos enregistres : ajout / suppression (les sessions ne sont pas touchees)
@@ -564,8 +608,8 @@ $retirerPerso = {
 $bRetirer.Add_Click($retirerPerso)
 $lbPersos.Add_KeyDown({ param($s, $e) if ($e.KeyCode -eq 'Delete') { & $retirerPerso } })
 
-# Kit actuellement choisi : corrige un mauvais kit choisi a la photo AVANT
-$bApres.Add_Click({ Start-Commande 'after' @('apres', '-Kit', (ConvertTo-PsLiteral $Kits[$cKit.SelectedIndex]), '-Oui') })
+# Methode actuellement choisie : corrige une mauvaise methode choisie a la photo AVANT
+$bApres.Add_Click({ Start-Commande 'after' (@('apres') + (Get-ArgsMethode) + @('-Oui')) })
 
 $bStop.Add_Click({
     if ($script:Runner) { $script:Runner.Arreter(); Add-Log (T 'gui_stopped') ([Drawing.Color]::DarkOrange) }
@@ -587,7 +631,7 @@ $afficherDrops = {
     if ($lv.SelectedItems.Count -eq 0) { return }
     $s = $lv.SelectedItems[0].Tag
     $or = ([string]$s.or_depense).Replace('.', [string]$script:Lang._meta.decimal_separator)
-    $t = (T 'gui_drops_header' $s.numero $s.date $s.joueur (Get-KitNom $s.kit) $s.exotiques $or $script:Lang._meta.gold_unit) + "`n"
+    $t = (T 'gui_drops_header' $s.numero $s.date $s.joueur (Get-MethodeNom $s.kit $s.type) $s.exotiques $or $script:Lang._meta.gold_unit) + "`n"
     if ($s.notes) { $t += (T 'gui_drops_notes' $s.notes) + "`n" }
     $t += "`n"
     foreach ($d in (@($s.drops) | Sort-Object { [int]$_.quantite } -Descending)) { $t += "+$($d.quantite)  $($d.nom)`n" }
@@ -621,9 +665,9 @@ $form.Add_FormClosing({
 $i = 0; foreach ($l in $Langues) { if ($l.code -eq $script:Langue) { $cLangue.SelectedIndex = $i }; $i++ }
 Update-Persos
 Set-Textes
-# Photo AVANT en attente : on reprend son kit (la photo APRES envoie le kit selectionne)
+# Photo AVANT en attente : on reprend sa methode (la photo APRES envoie la methode selectionnee)
 $enAttente = Read-JsonFile $FAvant
-if ($enAttente -and $Kits -contains $enAttente.kit) { $cKit.SelectedIndex = [array]::IndexOf($Kits, [string]$enAttente.kit) }
+if ($enAttente) { Select-Methode ([string]$enAttente.kit) ([string]$enAttente.type) }
 Add-Log (T 'gui_ready') ([Drawing.Color]::Gray)
 # Recherche de mise a jour au lancement, si l'utilisateur ne l'a pas desactivee
 if ($script:Reglages.check_updates) { $form.Add_Shown({ Start-RechercheMaj $true }) }

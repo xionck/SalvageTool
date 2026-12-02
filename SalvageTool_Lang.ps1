@@ -64,7 +64,7 @@ function Import-Langue([string]$Code) {
             }
         }
     }
-    foreach ($s in @('_meta', 'texts', 'kits', 'kit_desc', 'rarities', 'commands')) {
+    foreach ($s in @('_meta', 'texts', 'kits', 'kit_desc', 'rarities', 'item_types', 'commands')) {
         if (-not $res.ContainsKey($s)) { $res[$s] = [ordered]@{} }
     }
     $res['_meta']['code'] = $Code
@@ -82,4 +82,18 @@ function T([string]$Cle) {
 function Get-KitNom([string]$Id) {
     $n = $Lang.kits[$Id]
     if ($n) { $n } else { $Id }
+}
+
+# Nom affiche d'un type d'objets (rarete), au singulier : "Exotique", "Raffine"...
+function Get-TypeNom([string]$Id) {
+    $n = $Lang.item_types[$Id]
+    if ($n) { $n } else { $Id }
+}
+
+# Methode d'une session : "Classique" ou "<type> / <kit>" (ex. "Exotique / Runecrafter").
+# Sans type (anciennes sessions a un seul kit), le type est Exotique.
+function Get-MethodeNom([string]$Kit, [string]$Type) {
+    if ($Kit -eq 'Classique') { return (Get-KitNom $Kit) }
+    if (-not $Type) { $Type = 'Exotic' }
+    T 'method_label' (Get-TypeNom $Type) (Get-KitNom $Kit)
 }

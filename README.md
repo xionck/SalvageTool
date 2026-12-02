@@ -2,7 +2,10 @@
 
 Outil de suivi du recyclage dans **Guild Wars 2**. Il prend une photo de l'inventaire juste **avant** et juste **après** une session de recyclage, calcule ce qui a été obtenu et l'or dépensé, puis exporte un fichier texte qui sert à remplir le tableau de suivi (taux de drop par kit).
 
-Kits gérés : **Silver-Fed**, **Runecrafter**, **Copper-Fed** et **Classique**. Classique est un mode mixte : exotiques et rares au Silver-Fed, verts au Runecrafter, bleus et blancs au Copper-Fed.
+Deux méthodes :
+
+- **Classique** : session mixte (exotiques et rares au Silver-Fed, verts au Runecrafter, bleus et blancs au Copper-Fed). Tous les objets recyclables sont comptés.
+- **Un seul kit** : un kit (**Silver-Fed**, **Runecrafter**, **Copper-Fed**, **Lion noir**, **Outil élevé**) sur un seul type d'objets (**Exotique**, **Rare**, **Chef-d'œuvre**, **Raffiné**, **Élevé**). Seuls les objets de ce type sont comptés. La session est suivie sous le nom de sa méthode, par exemple « Exotique / Runecrafter ».
 
 Fonctionne sous Windows avec PowerShell 5.1. Il n'y a rien à installer.
 
@@ -31,13 +34,13 @@ Le personnage se choisit à chaque session, dans le champ **Perso** de l'onglet 
 
 ## Utilisation
 
-1. Choisis le perso et le kit, puis clique sur **Photo AVANT**. Le journal indique combien d'objets recyclables sont dans les sacs du perso, par rareté (ex. : 1 exotique, 4 rares, 9 chefs-d'œuvre...).
+1. Choisis le perso et la méthode (Classique, ou Un seul kit avec son kit et son type d'objets), puis clique sur **Photo AVANT**. Le journal indique combien d'objets recyclables sont dans les sacs du perso, par rareté (ex. : 1 exotique, 4 rares, 9 chefs-d'œuvre...).
 2. Recycle dans le jeu.
 3. Clique sur **Photo APRES + bilan**. L'API de GW2 peut avoir jusqu'à 5 à 10 minutes de retard : l'outil attend que l'inventaire soit mis à jour.
 4. Clique sur **Exporter**. Le fichier est créé dans `Exports\` et son contenu est copié dans le presse-papier.
-5. Envoie ce fichier (ou colle son contenu) à la personne qui tient le tableau de suivi.
+5. Envoie ce fichier (ou colle son contenu) à la personne qui tient le tableau de suivi. Ses colonnes suivent celles du tableau : la partie SESSIONS se colle en colonne A de l'onglet **Sessions** et la partie DROPS en colonne A de l'onglet **Drops**, sur la première ligne vide.
 
-Mauvais kit choisi ? Sélectionne le bon kit et refais **Photo APRES + bilan** : tant qu'aucune session n'est enregistrée, la photo AVANT est conservée et c'est le kit sélectionné qui compte. En **Classique**, l'équipement non identifié et les débris recyclables (ferraille, lanières de cuir, ectoplasmes, etc. : les objets dont la description est « Objet recyclable ») sont comptés avec leur rareté. Les autres trophées ne sont jamais comptés.
+Mauvaise méthode choisie ? Sélectionne la bonne méthode (ou le bon kit / type) et refais **Photo APRES + bilan** : tant qu'aucune session n'est enregistrée, la photo AVANT est conservée et c'est la méthode sélectionnée qui compte. En **Classique**, l'équipement non identifié et les débris recyclables (ferraille, lanières de cuir, ectoplasmes, etc. : les objets dont la description est « Objet recyclable ») sont comptés avec leur rareté. Les autres trophées ne sont jamais comptés.
 
 Conseil : avant la photo AVANT, ne garde dans l'inventaire que ce qui va être recyclé, et ne bouge plus rien jusqu'à la photo APRES.
 
@@ -72,8 +75,10 @@ Aucun code à modifier : la langue apparaît automatiquement dans la liste. Une 
 
 ```powershell
 .\SalvageTool.bat config -Cle TA_CLE
-.\SalvageTool.bat avant -Kit Silver-Fed -Perso "Nom du perso"   # -Perso : facultatif, dernier perso utilise sinon
-.\SalvageTool.bat apres
+.\SalvageTool.bat avant -Kit Classique -Perso "Nom du perso"   # -Perso : facultatif, dernier perso utilise sinon
+.\SalvageTool.bat avant -Kit Runecrafter -Type Exotic          # kits : Silver-Fed, Runecrafter, Copper-Fed, Black-Lion, Ascended
+                                                               # types : Exotic, Rare, Masterwork, Fine, Ascended (noms FR acceptes)
+.\SalvageTool.bat apres                                        # -Kit / -Type : corrige la methode de la photo AVANT
 .\SalvageTool.bat sessions
 .\SalvageTool.bat supprimer -Numero 3
 .\SalvageTool.bat export          # ou: export -Tout

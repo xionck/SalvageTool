@@ -3,8 +3,11 @@
   Photo de l'inventaire avant / apres une session de recyclage.
   Commandes (FR / EN) :
     config   -Cle <cle API> [-Perso "<nom du perso>"]    | config -Key <key> [-Character "<name>"]
-    avant    -Kit Silver-Fed | Runecrafter | Copper-Fed | Classique [-Perso "<nom>"]   | before -Kit ... [-Character ...]
-    apres [-Kit ...]                                      | after [-Kit ...]
+    avant    -Kit Classique [-Perso "<nom>"]                         | before -Kit Classique [-Character ...]
+    avant    -Kit <kit> -Type <type> [-Perso "<nom>"]                | before -Kit <kit> -Type <type> ...
+             kits : Silver-Fed | Runecrafter | Copper-Fed | Black-Lion | Ascended
+             types : Exotic | Rare | Masterwork | Fine | Ascended (Exotic par defaut)
+    apres [-Kit ...] [-Type ...]                          | after [-Kit ...] [-Type ...]
     sessions                                              | sessions
     supprimer -Numero <n>                                 | delete -Number <n>
     export   [-Tout]                                      | export [-All]
@@ -16,6 +19,7 @@ param(
     [Alias('Key')][string]$Cle,
     [Alias('Character')][string]$Perso,
     [string]$Kit,
+    [string]$Type,
     [Alias('Number')][int]$Numero,
     [Alias('All')][switch]$Tout,
     [Alias('Yes')][switch]$Oui,
@@ -45,11 +49,13 @@ $FAvant   = Join-Path $Dossier 'photo_avant.json'
 $FSessions = Join-Path $Dossier 'sessions.json'
 $FPersos  = Join-Path $Dossier 'persos.json'
 $Api      = 'https://api.guildwars2.com'
-$KitsValides = @('Silver-Fed', 'Runecrafter', 'Copper-Fed', 'Classique')
+# Methode : "Classique" (mixte) ou un seul kit sur un seul type d'objets (rarete)
+$KitsValides = @('Silver-Fed', 'Runecrafter', 'Copper-Fed', 'Black-Lion', 'Ascended', 'Classique')
+$TypesValides = @('Exotic', 'Rare', 'Masterwork', 'Fine', 'Ascended')
 # Mode Classique : rares (et exotiques) au Silver-Fed, chefs-d'oeuvre au Runecrafter, raffines et simples au Copper-Fed
 $TypesEquipement = @('Armor', 'Weapon', 'Trinket', 'Back')
-$Raretes = @('Exotic', 'Rare', 'Masterwork', 'Fine', 'Basic')
-$CoutClassique = @{ Exotic = 60; Rare = 60; Masterwork = 30; Fine = 3; Basic = 3 }   # en pc, kit utilise pour chaque rarete
+$Raretes = @('Ascended', 'Exotic', 'Rare', 'Masterwork', 'Fine', 'Basic')
+$CoutClassique = @{ Ascended = 0; Exotic = 60; Rare = 60; Masterwork = 30; Fine = 3; Basic = 3 }   # en pc, kit utilise pour chaque rarete
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
 
 if (-not (Test-Path $Dossier)) { New-Item -ItemType Directory $Dossier | Out-Null }
@@ -80,7 +86,7 @@ function Resolve-Alias([string]$Valeur, [string]$Section, [string[]]$Internes) {
         if ($j -and $j.$Section) {
             foreach ($p in $j.$Section.PSObject.Properties) {
                 if ($Section -eq 'commands' -and $p.Name -eq $Valeur) { return $p.Value }
-                if ($Section -eq 'kits' -and $p.Value -eq $Valeur) { return $p.Name }
+                if ($Section -ne 'commands' -and $p.Value -eq $Valeur) { return $p.Name }
             }
         }
     }
@@ -196,6 +202,16 @@ function Get-Sessions {
 $CommandesInternes = @('config', 'avant', 'apres', 'sessions', 'supprimer', 'export', 'aide')
 $Cmd = Resolve-Alias $Commande.ToLower() 'commands' $CommandesInternes
 if ($Kit) { $k = Resolve-Alias $Kit 'kits' $KitsValides; if ($k) { $Kit = $k } }
+if ($Type) { $t = Resolve-Alias $Type 'item_types' $TypesValides; if ($t) { $Type = $t } }
+
+function Assert-Methode {
+    if ($KitsValides -notcontains $Kit) { throw (T 'kit_required' (($KitsValides | ForEach-Object { Get-KitNom $_ }) -join ' | ')) }
+    if ($Type -and $TypesValides -notcontains $Type) { throw (T 'type_required' (($TypesValides | ForEach-Object { Get-TypeNom $_ }) -join ' | ')) }
+}
+# Type d'objets de la methode : vide en Classique, exotiques par defaut (anciennes sessions)
+function Get-TypeMethode([string]$K, [string]$T) {
+    if ($K -eq 'Classique') { '' } elseif ($T) { $T } else { 'Exotic' }
+}
 
 switch ($Cmd) {
 
@@ -214,7 +230,8 @@ switch ($Cmd) {
     }
 
     'avant' {
-        if ($KitsValides -notcontains $Kit) { throw (T 'kit_required' (($KitsValides | ForEach-Object { Get-KitNom $_ }) -join ' | ')) }
+        Assert-Methode
+        $TypeSession = Get-TypeMethode $Kit $Type
         $cfg = Get-Config
         # Perso choisi pour cette session (sinon le dernier utilise), retenu pour la prochaine fois
         if ($Perso) {
@@ -227,9 +244,10 @@ switch ($Cmd) {
         $sacs = $photo.sacs
         $photo.PSObject.Properties.Remove('sacs')
         $photo | Add-Member kit $Kit
+        $photo | Add-Member type $TypeSession
         $photo | Add-Member joueur $cfg.perso
         Write-Json $FAvant $photo
-        Out-Msg (T 'before_taken' (Get-KitNom $Kit) $photo.stock.Count) 'ok'
+        Out-Msg (T 'before_taken' (Get-MethodeNom $Kit $TypeSession) $photo.stock.Count) 'ok'
         # Rapport : objets recyclables dans les sacs du perso, par rarete
         $parRarete = [ordered]@{}; $total = 0
         if ($sacs.Count) {
@@ -241,7 +259,8 @@ switch ($Cmd) {
         }
         if ($total) { Out-Msg (T 'before_salvageable' $cfg.perso $total (Format-Raretes $parRarete)) 'info' }
         else { Out-Msg (T 'before_no_salvageable' $cfg.perso) 'warn' }
-        if ($Kit -eq 'Classique') { Out-Msg (T 'salvage_classic') } else { Out-Msg (T 'salvage_kit') }
+        if ($Kit -eq 'Classique') { Out-Msg (T 'salvage_classic') }
+        else { Out-Msg (T 'salvage_kit' $Lang.rarities[$TypeSession] (Get-KitNom $Kit)) }
         Out-Msg (T 'api_delay')
     }
 
@@ -251,11 +270,14 @@ switch ($Cmd) {
         $avant = Read-Json $FAvant
         # La photo APRES porte sur le perso de la photo AVANT
         if ($avant.joueur) { $cfg.perso = $avant.joueur }
-        # -Kit : corrige le kit choisi a la photo AVANT (garde pour une nouvelle photo APRES)
+        # -Kit / -Type : corrigent la methode choisie a la photo AVANT (gardee pour une nouvelle photo APRES)
+        if (-not $avant.PSObject.Properties['type']) { $avant | Add-Member type '' }
         if ($Kit) {
-            if ($KitsValides -notcontains $Kit) { throw (T 'kit_required' (($KitsValides | ForEach-Object { Get-KitNom $_ }) -join ' | ')) }
-            if ($Kit -ne $avant.kit) { $avant.kit = $Kit; Write-Json $FAvant $avant }
+            Assert-Methode
+            $nouveauType = Get-TypeMethode $Kit $Type
+            if ($Kit -ne $avant.kit -or $nouveauType -ne $avant.type) { $avant.kit = $Kit; $avant.type = $nouveauType; Write-Json $FAvant $avant }
         }
+        $avant.type = Get-TypeMethode $avant.kit $avant.type
         $sAvant = ConvertTo-Hash $avant.stock
         $debut = Get-Date
         while ($true) {
@@ -286,7 +308,8 @@ switch ($Cmd) {
             $nom = if ($o) { $o.name } else { "ID $k" }
             if ($diff[$k] -lt 0) {
                 $recyclable = Test-Recyclable $o
-                $compte = $recyclable -and ($(if ($classique) { $true } else { $o.rarity -eq 'Exotic' -and $TypesEquipement -contains $o.type }))
+                # Classique : tout objet recyclable ; un seul kit : seulement le type (rarete) choisi
+                $compte = $recyclable -and ($classique -or [string]$o.rarity -eq $avant.type)
                 if ($compte) {
                     $exotiques += - $diff[$k]
                     $parRarete[[string]$o.rarity] = [int]$parRarete[[string]$o.rarity] - $diff[$k]
@@ -303,10 +326,10 @@ switch ($Cmd) {
         $unite = $Lang._meta.gold_unit
 
         $detail = Format-Raretes $parRarete
-        $libelle = if ($classique) { T 'label_classic' $detail } else { T 'label_exotic' }
+        $libelle = if ($classique) { T 'label_classic' $detail } else { T 'label_single' $Lang.rarities[$avant.type] }
 
         Out-Msg ''
-        Out-Msg (T 'summary' (Get-KitNom $avant.kit) $exotiques $libelle) 'title'
+        Out-Msg (T 'summary' (Get-MethodeNom $avant.kit $avant.type) $exotiques $libelle) 'title'
         $gains | Sort-Object quantite -Descending | ForEach-Object { Out-Msg ("  +{0,-5} {1} (ID {2})" -f $_.quantite, $_.nom, $_.id) }
         Out-Msg (T 'gold_spent' (Format-Or $orDepense) $unite)
         if ($classique) {
@@ -328,7 +351,7 @@ switch ($Cmd) {
         $sessions = @(Get-Sessions)
         $num = if ($sessions.Count) { ($sessions | Measure-Object numero -Maximum).Maximum + 1 } else { 1 }
         $sessions += [pscustomobject]@{
-            numero = $num; date = $avant.date.Substring(0, 10); kit = $avant.kit; exotiques = $exotiques
+            numero = $num; date = $avant.date.Substring(0, 10); kit = $avant.kit; type = $avant.type; exotiques = $exotiques
             or_depense = $orDepense; drops = $gains; exportee = $false
             detail = $detail
             joueur = $(if ($avant.joueur) { $avant.joueur } else { $cfg.perso })
@@ -342,7 +365,7 @@ switch ($Cmd) {
     'sessions' {
         $s = @(Get-Sessions)
         if (-not $s.Count) { Out-Msg (T 'no_sessions'); return }
-        $s | ForEach-Object { T 'session_line' $_.numero $_.date (Get-KitNom $_.kit) $_.exotiques @($_.drops).Count $(if ($_.exportee) { T 'status_exported' } else { T 'status_to_export' }) $_.joueur }
+        $s | ForEach-Object { T 'session_line' $_.numero $_.date (Get-MethodeNom $_.kit $_.type) $_.exotiques @($_.drops).Count $(if ($_.exportee) { T 'status_exported' } else { T 'status_to_export' }) $_.joueur }
     }
 
     'supprimer' {
@@ -358,7 +381,12 @@ switch ($Cmd) {
         if (-not $aExporter.Count) { Out-Msg (T 'nothing_to_export'); return }
         $l = New-Object System.Collections.Generic.List[string]
         $l.Add((T 'export_header_sessions'))
-        foreach ($x in $aExporter) { $l.Add(($x.numero, $x.date, (Get-KitNom $x.kit), $x.exotiques, (Format-Or $x.or_depense), $x.notes, $x.joueur) -join "`t") }
+        # Colonnes dans l'ordre de l'onglet Sessions du fichier de suivi (A a H) : collage direct
+        foreach ($x in $aExporter) {
+            $t = Get-TypeMethode $x.kit $x.type
+            $typeNom = if ($t) { Get-TypeNom $t } else { T 'type_mixed' }
+            $l.Add(($x.numero, $x.date, (Get-KitNom $x.kit), $typeNom, $x.exotiques, (Format-Or $x.or_depense), $x.notes, $x.joueur) -join "`t")
+        }
         $l.Add('')
         $l.Add((T 'export_header_drops'))
         foreach ($x in $aExporter) { foreach ($d in $x.drops) { $l.Add(($x.numero, $d.id, $d.nom, $d.quantite) -join "`t") } }
