@@ -1,0 +1,16 @@
+# Donnees personnelles : config.json contient la cle API en clair. NE JAMAIS COMMITER.
+Donnees/
+recyclage_donnees/
+
+# Exports de sessions (propres a chaque joueur)
+Exports/
+export_suivi_*.txt
+
+# Binaires et archives : distribues via les Releases GitHub
+*.exe
+*.zip
+
+# Divers
+.vscode/
+Thumbs.db
+desktop.ini
