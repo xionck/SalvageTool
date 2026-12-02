@@ -292,7 +292,8 @@ switch ($Cmd) {
         foreach ($x in $aExporter) { foreach ($d in $x.drops) { $l.Add(($x.numero, $d.id, $d.nom, $d.quantite) -join "`t") } }
         $dExports = Join-Path $Racine 'Exports'
         if (-not (Test-Path $dExports)) { New-Item -ItemType Directory $dExports | Out-Null }
-        $fichier = Join-Path $dExports ("{0}{1}.txt" -f (T 'export_file_prefix'), (Get-Date -Format 'yyyy-MM-dd_HHmm'))
+        # Nom fixe quelle que soit la langue : ST_Exports-jj-mm-aa-hhmm
+        $fichier = Join-Path $dExports ('ST_Exports-{0}.txt' -f (Get-Date -Format 'dd-MM-yy-HHmm'))
         [IO.File]::WriteAllLines($fichier, $l, $Utf8)
         foreach ($x in $s) { if ($aExporter.numero -contains $x.numero) { $x.exportee = $true } }
         Write-Json $FSessions $s

@@ -5,7 +5,7 @@ recyclage_donnees/
 # Exports de sessions (propres a chaque joueur)
 Exports/
 export_suivi_*.txt
-salvage_export_*.txt
+ST_Exports-*.txt
 
 # Binaires et archives : distribues via les Releases GitHub
 *.exe

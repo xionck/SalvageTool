@@ -82,7 +82,6 @@
     "nothing_to_export": "Rien à exporter (utilise -Tout pour tout réexporter).",
     "export_header_sessions": "### SESSIONS (Num session | Date | Kit | Nb d'objets recyclés | Or dépensé po | Notes | Joueur)",
     "export_header_drops": "### DROPS (Num session | ID GW2 | Objet | Quantité)",
-    "export_file_prefix": "export_suivi_",
     "export_written": "Export écrit : {0}",
     "unknown_language": "Langue inconnue : {0}. Langues disponibles : {1}",
 

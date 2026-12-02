@@ -83,7 +83,6 @@
     "nothing_to_export": "Nothing to export (use -All to export everything again).",
     "export_header_sessions": "### SESSIONS (Session # | Date | Kit | Items salvaged | Gold spent g | Notes | Player)",
     "export_header_drops": "### DROPS (Session # | GW2 ID | Item | Quantity)",
-    "export_file_prefix": "salvage_export_",
     "export_written": "Export written: {0}",
     "unknown_language": "Unknown language: {0}. Available languages: {1}",
 
