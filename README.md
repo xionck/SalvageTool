@@ -85,7 +85,9 @@ Aucun code à modifier : la langue apparaît automatiquement dans la liste. Une 
 | `SalvageTool_Lang.ps1` | Chargement des langues et de la dernière langue utilisée |
 | `SalvageTool_Update.ps1` | Paramètres et mise à jour depuis les Releases GitHub |
 | `VERSION` | Version installée (doit correspondre au tag de la Release) |
-| `release.ps1` | Prépare (et publie) une Release |
+| `publier.bat` / `publier.ps1` | Sort une nouvelle version (incrément de `VERSION`, push de `release`) |
+| `release.ps1` | Construit le zip et son empreinte (utilisé par GitHub Actions) |
+| `.github/workflows/release.yml` | Publie la Release à chaque push sur `release` |
 | `lang/*.json` | Textes de chaque langue (`fr.json`, `en.json`, ...) |
 | `SalvageTool.bat` | Raccourci pour la ligne de commande |
 | `launcher/SalvageTool.cs` | Source du lanceur `SalvageTool.exe` |
@@ -100,10 +102,24 @@ Aucun code à modifier : la langue apparaît automatiquement dans la liste. Une 
 
 ## Publier une nouvelle version
 
-1. Augmente le numéro dans `VERSION` (par exemple `1.2.0`), puis commit et push.
-2. Lance `.\release.ps1 -Publier`. Le script compile `SalvageTool.exe`, crée `dist\SalvageTool.zip` et son empreinte `dist\SalvageTool.zip.sha256`, puis crée la Release `v1.2.0` avec [GitHub CLI](https://cli.github.com/) (`gh`).
-   - Sans `gh` : lance `.\release.ps1`, puis crée la Release à la main sur GitHub avec le tag `v` + la version, et joins-y **les deux fichiers** de `dist\`.
+Le dépôt a deux branches :
 
-Le tag doit correspondre à `VERSION`, et la Release doit contenir le `.zip` **et** le `.sha256` : sans empreinte, la mise à jour intégrée refuse d'installer. Dès que la Release est publiée, les utilisateurs se voient proposer la mise à jour à leur prochain lancement.
+- `master` : développement, les nouvelles fonctionnalités y sont commitées ;
+- `release` : uniquement les versions publiées.
+
+Pour sortir une version, depuis `master` (sans modification en attente) :
+
+```powershell
+.\publier.bat              # 1.1.0 -> 1.1.1 (correctif, par défaut)
+.\publier.bat -Mineure     # 1.1.0 -> 1.2.0 (nouvelle fonctionnalité)
+.\publier.bat -Majeure     # 1.1.0 -> 2.0.0
+.\publier.bat -Simulation  # montre ce qui serait fait, sans rien modifier
+```
+
+Le script incrémente `VERSION`, le commite sur `master`, pousse `master`, fusionne `master` dans `release` et pousse `release`. GitHub Actions (`.github/workflows/release.yml`) prend alors le relais : il compile `SalvageTool.exe`, crée le zip et son empreinte SHA256 (`release.ps1`) et publie la Release `v<VERSION>`. Quelques minutes plus tard, les utilisateurs se voient proposer la mise à jour à leur prochain lancement. Le suivi se fait dans l'onglet **Actions** du dépôt.
+
+Si le tag de la version existe déjà, l'action ne publie rien. La Release doit contenir le `.zip` **et** le `.sha256` : sans empreinte, la mise à jour intégrée refuse d'installer.
+
+En cas de besoin, `.\release.ps1` construit le zip et l'empreinte en local dans `dist\`.
 
 Les dossiers `Donnees\` et `Exports\` ne sont jamais versionnés : le `.gitignore` les exclut.
