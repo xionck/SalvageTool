@@ -37,11 +37,22 @@ Fonctionne sous Windows avec PowerShell 5.1. Il n'y a rien à installer.
 
 Conseil : avant la photo AVANT, ne garde dans l'inventaire que ce qui va être recyclé, et ne bouge plus rien jusqu'à la photo APRES.
 
+## Mises à jour
+
+Au lancement, SalvageTool regarde si une nouvelle version est publiée dans les **Releases** du dépôt. Si c'est le cas, il te demande si tu veux mettre à jour :
+
+- **Oui** : la nouvelle version est téléchargée, vérifiée (empreinte SHA256), installée, puis l'outil redémarre. `Donnees\` et `Exports\` ne sont jamais touchés : tes sessions, ta clé et tes exports sont conservés.
+- **Non** : rien ne change. Tu peux mettre à jour plus tard depuis l'onglet **Paramètres**.
+
+Dans l'onglet **Paramètres**, tu peux aussi désactiver la recherche au lancement (case « Rechercher les mises à jour au lancement ») et lancer une recherche à la main. Ce choix est enregistré dans `Donnees\settings.json`.
+
+> Les versions antérieures à la 1.1.0 n'ont pas cette fonction : installe la 1.1.0 à la main une dernière fois, les suivantes arriveront toutes seules.
+
 ## Langue / Language
 
-L'outil existe en **français** et en **anglais**. Choisis la langue dans la liste **Langue** (en bas à droite, au-dessus du journal) : elle s'applique tout de suite, et l'outil redémarre toujours dans la dernière langue utilisée (enregistrée dans `Donnees\langue.txt`). Au tout premier lancement, la langue de Windows est utilisée si elle est disponible, sinon l'anglais.
+L'outil existe en **français** et en **anglais**. Choisis la langue dans l'onglet **Paramètres** : elle s'applique tout de suite, et l'outil redémarre toujours dans la dernière langue utilisée (enregistrée dans `Donnees\langue.txt`). Au tout premier lancement, la langue de Windows est utilisée si elle est disponible, sinon l'anglais.
 
-*The tool is available in **French** and **English**. Pick the language in the **Language** list (bottom right, above the log); it always starts in the last language used. In command line, every command also has an English name: `before`, `after`, `delete`, `help`, with `-Key`, `-Character`, `-Number`, `-All`, `-Language`.*
+*The tool is available in **French** and **English**. Pick the language in the **Settings** tab; it always starts in the last language used. The same tab lets you turn the update check at startup on or off. In command line, every command also has an English name: `before`, `after`, `delete`, `help`, with `-Key`, `-Character`, `-Number`, `-All`, `-Language`.*
 
 ### Ajouter une langue
 
@@ -72,6 +83,9 @@ Aucun code à modifier : la langue apparaît automatiquement dans la liste. Une 
 | `SalvageTool.ps1` | Script principal : appels à l'API, photos, bilans, exports |
 | `SalvageTool_GUI.ps1` | Interface graphique (WinForms) |
 | `SalvageTool_Lang.ps1` | Chargement des langues et de la dernière langue utilisée |
+| `SalvageTool_Update.ps1` | Paramètres et mise à jour depuis les Releases GitHub |
+| `VERSION` | Version installée (doit correspondre au tag de la Release) |
+| `release.ps1` | Prépare (et publie) une Release |
 | `lang/*.json` | Textes de chaque langue (`fr.json`, `en.json`, ...) |
 | `SalvageTool.bat` | Raccourci pour la ligne de commande |
 | `launcher/SalvageTool.cs` | Source du lanceur `SalvageTool.exe` |
@@ -86,9 +100,10 @@ Aucun code à modifier : la langue apparaît automatiquement dans la liste. Une 
 
 ## Publier une nouvelle version
 
-1. Commit puis push des modifications.
-2. Compile `SalvageTool.exe`.
-3. Fais un zip qui contient `SalvageTool.exe`, `SalvageTool.ps1`, `SalvageTool_GUI.ps1`, `SalvageTool_Lang.ps1`, `SalvageTool.bat` et le dossier `lang`.
-4. Sur GitHub, va dans **Releases**, crée une nouvelle release (par exemple `v1.1`) et joins-y le zip.
+1. Augmente le numéro dans `VERSION` (par exemple `1.2.0`), puis commit et push.
+2. Lance `.\release.ps1 -Publier`. Le script compile `SalvageTool.exe`, crée `dist\SalvageTool.zip` et son empreinte `dist\SalvageTool.zip.sha256`, puis crée la Release `v1.2.0` avec [GitHub CLI](https://cli.github.com/) (`gh`).
+   - Sans `gh` : lance `.\release.ps1`, puis crée la Release à la main sur GitHub avec le tag `v` + la version, et joins-y **les deux fichiers** de `dist\`.
+
+Le tag doit correspondre à `VERSION`, et la Release doit contenir le `.zip` **et** le `.sha256` : sans empreinte, la mise à jour intégrée refuse d'installer. Dès que la Release est publiée, les utilisateurs se voient proposer la mise à jour à leur prochain lancement.
 
 Les dossiers `Donnees\` et `Exports\` ne sont jamais versionnés : le `.gitignore` les exclut.

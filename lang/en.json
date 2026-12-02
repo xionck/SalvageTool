@@ -136,6 +136,29 @@
     "gui_drops_notes": "Notes: {0}",
     "gui_drops_title": "Drops of session {0}",
     "gui_close_running": "An operation is running. Close anyway? (the BEFORE snapshot is kept)",
-    "gui_ready": "Ready. Steps: BEFORE snapshot -> salvage in game -> AFTER snapshot -> Export."
+    "gui_ready": "Ready. Steps: BEFORE snapshot -> salvage in game -> AFTER snapshot -> Export.",
+
+    "gui_tab_salvage": "Salvage",
+    "gui_tab_settings": "Settings",
+    "gui_group_language": "Language",
+    "gui_group_updates": "Updates",
+    "gui_version_installed": "Installed version: {0}",
+    "gui_check_on_start": "Check for updates at startup",
+    "gui_check_now": "Check now",
+    "gui_update_now": "Update",
+    "gui_release_notes": "See what's new in this version",
+    "gui_upd_checking": "Checking for updates...",
+    "gui_upd_uptodate": "SalvageTool is up to date.",
+    "gui_upd_check_failed": "Could not check for updates: {0}",
+    "gui_upd_available": "New version available: {0} (installed: {1}).",
+    "gui_upd_ask": "SalvageTool {0} is available (you have {1}).\n\nUpdate now? Your sessions, setup and exports are kept, then the tool restarts.",
+    "gui_upd_later": "Update skipped for now. You can do it later in the Settings tab.",
+    "gui_upd_busy": "An operation is running. Wait for it to finish before updating.",
+    "gui_upd_installing": "Installing version {0}...",
+    "gui_upd_done": "Version {0} installed. SalvageTool will restart.",
+    "gui_upd_err": "The update failed, nothing was changed: {0}",
+    "gui_upd_err_no_hash": "The update failed: the published version has no SHA256 checksum. Nothing was changed.",
+    "gui_upd_err_bad_hash": "The update failed: the downloaded file is corrupted (SHA256 mismatch). Nothing was changed.",
+    "gui_upd_err_bad_zip": "The update failed: the downloaded archive does not contain SalvageTool. Nothing was changed."
   }
 }

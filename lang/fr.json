@@ -135,6 +135,29 @@
     "gui_drops_notes": "Notes : {0}",
     "gui_drops_title": "Drops de la session {0}",
     "gui_close_running": "Une opération est en cours. Fermer quand même ? (la photo AVANT est conservée)",
-    "gui_ready": "Prêt. Étapes : Photo AVANT -> recycle en jeu -> Photo APRÈS -> Exporter."
+    "gui_ready": "Prêt. Étapes : Photo AVANT -> recycle en jeu -> Photo APRÈS -> Exporter.",
+
+    "gui_tab_salvage": "Recyclage",
+    "gui_tab_settings": "Paramètres",
+    "gui_group_language": "Langue",
+    "gui_group_updates": "Mises à jour",
+    "gui_version_installed": "Version installée : {0}",
+    "gui_check_on_start": "Rechercher les mises à jour au lancement",
+    "gui_check_now": "Rechercher maintenant",
+    "gui_update_now": "Mettre à jour",
+    "gui_release_notes": "Voir les nouveautés de cette version",
+    "gui_upd_checking": "Recherche de mise à jour...",
+    "gui_upd_uptodate": "SalvageTool est à jour.",
+    "gui_upd_check_failed": "Impossible de vérifier les mises à jour : {0}",
+    "gui_upd_available": "Nouvelle version disponible : {0} (installée : {1}).",
+    "gui_upd_ask": "La version {0} de SalvageTool est disponible (tu as la {1}).\n\nMettre à jour maintenant ? Tes sessions, ta configuration et tes exports sont conservés, puis l'outil redémarre.",
+    "gui_upd_later": "Mise à jour ignorée pour l'instant. Tu peux la faire plus tard dans l'onglet Paramètres.",
+    "gui_upd_busy": "Une opération est en cours. Attends qu'elle se termine avant de mettre à jour.",
+    "gui_upd_installing": "Installation de la version {0}...",
+    "gui_upd_done": "Version {0} installée. SalvageTool va redémarrer.",
+    "gui_upd_err": "La mise à jour a échoué, rien n'a été modifié : {0}",
+    "gui_upd_err_no_hash": "La mise à jour a échoué : la version publiée n'a pas d'empreinte SHA256. Rien n'a été modifié.",
+    "gui_upd_err_bad_hash": "La mise à jour a échoué : le fichier téléchargé est corrompu (empreinte SHA256 différente). Rien n'a été modifié.",
+    "gui_upd_err_bad_zip": "La mise à jour a échoué : l'archive téléchargée ne contient pas SalvageTool. Rien n'a été modifié."
   }
 }

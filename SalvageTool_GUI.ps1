@@ -21,6 +21,11 @@ $Langues = @(Get-Langues)
 $script:Langue = Get-LangueSauvee $Dossier
 $script:Lang = Import-Langue $script:Langue
 
+$FUpdate = Join-Path $Racine 'SalvageTool_Update.ps1'
+. $FUpdate
+$script:Reglages = Get-Reglages $Dossier
+Clear-ResteMiseAJour
+
 if (-not ('Gw2Runner' -as [type])) {
 Add-Type -TypeDefinition @'
 using System;
@@ -73,7 +78,7 @@ $Kits = @('Silver-Fed', 'Runecrafter', 'Copper-Fed', 'Classique')
 # ---------- Fenetre ----------
 $police = New-Object Drawing.Font('Segoe UI', 9.5)
 $form = New-Object Windows.Forms.Form
-$form.ClientSize = New-Object Drawing.Size(860, 720)
+$form.ClientSize = New-Object Drawing.Size(860, 740)
 $form.StartPosition = 'CenterScreen'
 $form.Font = $police
 $form.FormBorderStyle = 'FixedSingle'
@@ -91,8 +96,14 @@ function New-Ctrl($Type, $X, $Y, $W, $H, $Parent) {
 $Traduits = [ordered]@{}
 function Add-Traduit($Ctrl, [string]$Cle) { $Traduits[$Ctrl] = $Cle; $Ctrl }
 
+# --- Onglets ---
+$tabs = New-Ctrl TabControl 6 6 848 520 $form
+$pRecyclage = Add-Traduit (New-Object Windows.Forms.TabPage) 'gui_tab_salvage'
+$pReglages  = Add-Traduit (New-Object Windows.Forms.TabPage) 'gui_tab_settings'
+$tabs.TabPages.AddRange(@($pRecyclage, $pReglages))
+
 # --- Configuration ---
-$gConf = Add-Traduit (New-Ctrl GroupBox 12 8 836 92 $form) 'gui_group_config'
+$gConf = Add-Traduit (New-Ctrl GroupBox 2 4 834 92 $pRecyclage) 'gui_group_config'
 $lCle = Add-Traduit (New-Ctrl Label 14 28 80 22 $gConf) 'gui_api_key'
 $tCle = New-Ctrl TextBox 96 25 320 24 $gConf
 $tCle.UseSystemPasswordChar = $true
@@ -103,7 +114,7 @@ $bConf = Add-Traduit (New-Ctrl Button 694 23 130 28 $gConf) 'gui_save'
 $lConf = New-Ctrl Label 14 60 810 22 $gConf
 
 # --- Session ---
-$gSess = Add-Traduit (New-Ctrl GroupBox 12 106 836 150 $form) 'gui_group_session'
+$gSess = Add-Traduit (New-Ctrl GroupBox 2 102 834 150 $pRecyclage) 'gui_group_session'
 Add-Traduit (New-Ctrl Label 14 30 40 22 $gSess) 'gui_kit' | Out-Null
 $cKit = New-Ctrl ComboBox 56 27 160 24 $gSess
 $cKit.DropDownStyle = 'DropDownList'
@@ -116,7 +127,7 @@ $bAvant.Font = $bApres.Font = New-Object Drawing.Font('Segoe UI', 10, [Drawing.F
 $lEtat = New-Ctrl Label 14 112 810 30 $gSess
 
 # --- Sessions ---
-$gList = Add-Traduit (New-Ctrl GroupBox 12 262 836 230 $form) 'gui_group_sessions'
+$gList = Add-Traduit (New-Ctrl GroupBox 2 258 834 230 $pRecyclage) 'gui_group_sessions'
 $lv = New-Ctrl ListView 14 24 670 194 $gList
 $lv.View = 'Details'; $lv.FullRowSelect = $true; $lv.GridLines = $true; $lv.MultiSelect = $false; $lv.HideSelection = $false
 $Colonnes = @(@('gui_col_num', 36), @('gui_col_date', 82), @('gui_col_player', 95), @('gui_col_kit', 90), @('gui_col_items', 52), @('gui_col_gold', 90), @('gui_col_drops', 48), @('gui_col_export', 75), @('gui_col_notes', 95))
@@ -127,14 +138,25 @@ $bSuppr   = Add-Traduit (New-Ctrl Button 694 100 130 32 $gList) 'gui_delete'
 $bDetail  = Add-Traduit (New-Ctrl Button 694 138 130 32 $gList) 'gui_view_drops'
 $bDossier = Add-Traduit (New-Ctrl Button 694 186 130 32 $gList) 'gui_open_folder'
 
-# --- Journal + langue ---
-Add-Traduit (New-Ctrl Label 12 498 200 20 $form) 'gui_log' | Out-Null
-$lLangue = Add-Traduit (New-Ctrl Label 560 498 136 20 $form) 'gui_language'
-$lLangue.TextAlign = 'TopRight'
-$cLangue = New-Ctrl ComboBox 698 494 150 24 $form
+# --- Parametres : langue ---
+$gLangue = Add-Traduit (New-Ctrl GroupBox 2 4 834 70 $pReglages) 'gui_group_language'
+Add-Traduit (New-Ctrl Label 14 31 120 22 $gLangue) 'gui_language' | Out-Null
+$cLangue = New-Ctrl ComboBox 136 27 200 24 $gLangue
 $cLangue.DropDownStyle = 'DropDownList'
 foreach ($l in $Langues) { [void]$cLangue.Items.Add($l.nom) }
-$log = New-Ctrl RichTextBox 12 520 836 188 $form
+
+# --- Parametres : mises a jour ---
+$gMaj = Add-Traduit (New-Ctrl GroupBox 2 82 834 170 $pReglages) 'gui_group_updates'
+$lVersion = New-Ctrl Label 14 28 806 22 $gMaj
+$cAutoMaj = Add-Traduit (New-Ctrl CheckBox 14 54 806 24 $gMaj) 'gui_check_on_start'
+$bChercher = Add-Traduit (New-Ctrl Button 14 86 220 32 $gMaj) 'gui_check_now'
+$bMaj = Add-Traduit (New-Ctrl Button 244 86 220 32 $gMaj) 'gui_update_now'
+$lnkNotes = Add-Traduit (New-Ctrl LinkLabel 476 93 344 22 $gMaj) 'gui_release_notes'
+$lMaj = New-Ctrl Label 14 128 806 34 $gMaj
+
+# --- Journal ---
+Add-Traduit (New-Ctrl Label 12 530 200 20 $form) 'gui_log' | Out-Null
+$log = New-Ctrl RichTextBox 12 552 836 176 $form
 $log.ReadOnly = $true
 $log.Font = New-Object Drawing.Font('Consolas', 9.5)
 $log.BackColor = [Drawing.Color]::FromArgb(250, 250, 250)
@@ -194,7 +216,108 @@ function Update-Etat {
     $bStop.Enabled = $occupe
     $bExport.Enabled = $bSuppr.Enabled = -not $occupe
     $cKit.Enabled = $cLangue.Enabled = -not $occupe
+    $bMaj.Enabled = (-not $occupe) -and ($null -ne $script:MajDispo)
+    $bChercher.Enabled = $null -eq $script:MajPs
 }
+
+# ---------- Mises a jour ----------
+$script:MajDispo = $null    # Release plus recente trouvee
+$script:MajPs = $null       # recherche en arriere-plan
+$script:MajStatut = $null   # cle + couleur + arguments : retraduit quand la langue change
+
+function Set-MajStatut([string]$Cle, $Couleur = [Drawing.Color]::Black) {
+    $script:MajStatut = @{ cle = $Cle; couleur = $Couleur; args = @($args) }
+    Update-MajUi
+}
+
+function Update-MajUi {
+    $lVersion.Text = T 'gui_version_installed' (Get-VersionLocale)
+    if ($script:MajStatut) {
+        $a = $script:MajStatut.args
+        $lMaj.Text = if ($a.Count) { T $script:MajStatut.cle @a } else { T $script:MajStatut.cle }
+        $lMaj.ForeColor = $script:MajStatut.couleur
+    } else { $lMaj.Text = '' }
+    $lnkNotes.Visible = $null -ne $script:MajDispo
+    $bMaj.Enabled = ($null -eq $script:Runner) -and ($null -ne $script:MajDispo)
+    $bChercher.Enabled = $null -eq $script:MajPs
+}
+
+# Erreur de mise a jour -> @(cle de texte, argument)
+function Get-MajErreur($Err) {
+    $m = $Err.Exception.Message
+    if ($Err.Exception.InnerException) { $m = $Err.Exception.InnerException.Message }
+    if (@('no_hash', 'bad_hash', 'bad_zip') -contains $m) { @("gui_upd_err_$m", '') } else { @('gui_upd_err', $m) }
+}
+
+# Recherche sans bloquer la fenetre (le resultat est lu par $timerMaj)
+function Start-RechercheMaj([bool]$AuLancement) {
+    if ($script:MajPs) { return }
+    $script:MajAuto = $AuLancement
+    $ps = [powershell]::Create()
+    [void]$ps.AddScript('param($f) . $f; Find-MiseAJour').AddArgument($FUpdate)
+    $script:MajPs = $ps
+    $script:MajAsync = $ps.BeginInvoke()
+    Set-MajStatut 'gui_upd_checking' ([Drawing.Color]::Gray)
+    $timerMaj.Start()
+}
+
+function Complete-RechercheMaj {
+    $timerMaj.Stop()
+    $ps = $script:MajPs
+    $script:MajPs = $null
+    try {
+        $res = @($ps.EndInvoke($script:MajAsync))
+        $script:MajDispo = if ($res.Count) { $res[0] } else { $null }
+    } catch {
+        $script:MajDispo = $null
+        $m = if ($_.Exception.InnerException) { $_.Exception.InnerException.Message } else { $_.Exception.Message }
+        Set-MajStatut 'gui_upd_check_failed' ([Drawing.Color]::DarkOrange) $m
+        if (-not $script:MajAuto) { Add-Log (T 'gui_upd_check_failed' $m) ([Drawing.Color]::DarkOrange) }
+        return
+    } finally { $ps.Dispose() }
+
+    if (-not $script:MajDispo) {
+        Set-MajStatut 'gui_upd_uptodate' ([Drawing.Color]::Green)
+        if (-not $script:MajAuto) { Add-Log (T 'gui_upd_uptodate') ([Drawing.Color]::Green) }
+        return
+    }
+    $tag = $script:MajDispo.tag
+    Set-MajStatut 'gui_upd_available' ([Drawing.Color]::DarkBlue) $tag (Get-VersionLocale)
+    Add-Log (T 'gui_upd_available' $tag (Get-VersionLocale)) ([Drawing.Color]::DarkBlue) -Gras
+    # L'utilisateur choisit : mettre a jour maintenant, ou plus tard depuis l'onglet Parametres
+    if ((Show-Msg (T 'gui_upd_ask' $tag (Get-VersionLocale)) 'YesNo' 'Question' 'SalvageTool') -eq 'Yes') { Install-MajUi }
+    else { Add-Log (T 'gui_upd_later') ([Drawing.Color]::Gray) }
+}
+
+function Install-MajUi {
+    if (-not $script:MajDispo) { return }
+    if ($script:Runner) { Show-Msg (T 'gui_upd_busy') | Out-Null; return }
+    $form.Cursor = [Windows.Forms.Cursors]::WaitCursor
+    Set-MajStatut 'gui_upd_installing' ([Drawing.Color]::DarkBlue) $script:MajDispo.tag
+    Add-Log (T 'gui_upd_installing' $script:MajDispo.tag) ([Drawing.Color]::DarkBlue)
+    [Windows.Forms.Application]::DoEvents()
+    try {
+        Install-MiseAJour $script:MajDispo
+    } catch {
+        $e = Get-MajErreur $_
+        Set-MajStatut $e[0] ([Drawing.Color]::Red) $e[1]
+        $msg = T $e[0] $e[1]
+        Add-Log $msg ([Drawing.Color]::Red) -Gras
+        Show-Msg $msg 'OK' 'Error' 'SalvageTool' | Out-Null
+        return
+    } finally { $form.Cursor = [Windows.Forms.Cursors]::Default }
+
+    Show-Msg (T 'gui_upd_done' $script:MajDispo.tag) 'OK' 'Information' 'SalvageTool' | Out-Null
+    # Relance de la nouvelle version
+    $exe = Join-Path $Racine 'SalvageTool.exe'
+    if (Test-Path $exe) { Start-Process $exe -WorkingDirectory $Racine }
+    else { Start-Process powershell.exe -ArgumentList ('-NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $Racine 'SalvageTool_GUI.ps1') + '"') -WorkingDirectory $Racine }
+    $form.Close()
+}
+
+$timerMaj = New-Object Windows.Forms.Timer
+$timerMaj.Interval = 250
+$timerMaj.Add_Tick({ if ($script:MajPs -and $script:MajAsync.IsCompleted) { Complete-RechercheMaj } })
 
 function Format-Or($Valeur) { ([string]$Valeur).Replace('.', [string]$script:Lang._meta.decimal_separator) + ' ' + $script:Lang._meta.gold_unit }
 
@@ -227,6 +350,7 @@ function Set-Textes {
     $lKit.Text = $script:Lang.kit_desc[$Kits[$cKit.SelectedIndex]]
     Update-Etat
     Update-Sessions
+    Update-MajUi
 }
 
 # ---------- Lancement du script ----------
@@ -336,6 +460,17 @@ $lv.Add_DoubleClick($afficherDrops)
 
 $bDossier.Add_Click({ Start-Process explorer.exe $Racine })
 
+$cAutoMaj.Checked = [bool]$script:Reglages.check_updates
+$cAutoMaj.Add_CheckedChanged({
+    $script:Reglages.check_updates = $cAutoMaj.Checked
+    Save-Reglages $Dossier $script:Reglages
+})
+$bChercher.Add_Click({ Start-RechercheMaj $false })
+$bMaj.Add_Click({
+    if ((Show-Msg (T 'gui_upd_ask' $script:MajDispo.tag (Get-VersionLocale)) 'YesNo' 'Question' 'SalvageTool') -eq 'Yes') { Install-MajUi }
+})
+$lnkNotes.Add_LinkClicked({ if ($script:MajDispo) { Start-Process $script:MajDispo.page } })
+
 $form.Add_FormClosing({
     param($s, $e)
     if ($script:Runner) {
@@ -348,6 +483,9 @@ $form.Add_FormClosing({
 $i = 0; foreach ($l in $Langues) { if ($l.code -eq $script:Langue) { $cLangue.SelectedIndex = $i }; $i++ }
 Set-Textes
 Add-Log (T 'gui_ready') ([Drawing.Color]::Gray)
+# Recherche de mise a jour au lancement, si l'utilisateur ne l'a pas desactivee
+if ($script:Reglages.check_updates) { $form.Add_Shown({ Start-RechercheMaj $true }) }
+if ($env:GW2_GUI_TAB) { $tabs.SelectedIndex = [int]$env:GW2_GUI_TAB }
 if ($env:GW2_GUI_TEST) { $form.Add_Shown({ $t = New-Object Windows.Forms.Timer; $t.Interval = [int]$env:GW2_GUI_TEST; $t.Add_Tick({
     if ($env:GW2_GUI_CAPTURE) { $b = New-Object Drawing.Bitmap($form.Width, $form.Height); $form.DrawToBitmap($b, (New-Object Drawing.Rectangle(0, 0, $form.Width, $form.Height))); $b.Save($env:GW2_GUI_CAPTURE) }
     $form.Close() }); $t.Start() }) }
