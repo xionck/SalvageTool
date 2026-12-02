@@ -1,26 +1,40 @@
 ﻿<#
-  SalvageTool - suivi de recyclage GW2 : photo de l'inventaire avant / apres une session de recyclage.
-  Commandes :
-    config   -Cle <cle API> -Perso "<nom du perso>"
-    avant    -Kit Silver-Fed | Runecrafter | Copper-Fed | Classique
-    apres
-    sessions
-    supprimer -Numero <n>
-    export   [-Tout]
+  SalvageTool - suivi de recyclage GW2 / GW2 salvage tracker.
+  Photo de l'inventaire avant / apres une session de recyclage.
+  Commandes (FR / EN) :
+    config   -Cle <cle API> -Perso "<nom du perso>"      | config -Key <key> -Character "<name>"
+    avant    -Kit Silver-Fed | Runecrafter | Copper-Fed | Classique   | before -Kit ...
+    apres                                                 | after
+    sessions                                              | sessions
+    supprimer -Numero <n>                                 | delete -Number <n>
+    export   [-Tout]                                      | export [-All]
+  Option : -Langue <code> (enregistree comme derniere langue utilisee).
+  Les textes sont dans lang\<code>.json (voir SalvageTool_Lang.ps1).
 #>
 param(
     [Parameter(Position = 0)][string]$Commande = 'aide',
-    [string]$Cle,
-    [string]$Perso,
+    [Alias('Key')][string]$Cle,
+    [Alias('Character')][string]$Perso,
     [string]$Kit,
-    [int]$Numero,
-    [switch]$Tout,
-    [switch]$Oui,
-    [int]$AttenteMax = 15
+    [Alias('Number')][int]$Numero,
+    [Alias('All')][switch]$Tout,
+    [Alias('Yes')][switch]$Oui,
+    [Alias('MaxWait')][int]$AttenteMax = 15,
+    [Alias('Language', 'Lang')][string]$Langue,
+    [switch]$Gui   # sortie balisee [[niveau]]texte pour l'interface graphique
 )
 
 $ErrorActionPreference = 'Stop'
-trap { Write-Host $_.Exception.Message -ForegroundColor Red; exit 1 }
+
+# Affichage : couleur en console, balise [[niveau]] pour l'interface (independant de la langue)
+$Couleurs = @{ title = 'Cyan'; ok = 'Green'; warn = 'Yellow'; err = 'Red' }
+function Out-Msg([string]$Texte, [string]$Niveau = '') {
+    if ($Gui) { Write-Host "[[$Niveau]]$Texte"; return }
+    if ($Niveau -eq 'export') { return }
+    if ($Couleurs.ContainsKey($Niveau)) { Write-Host $Texte -ForegroundColor $Couleurs[$Niveau] } else { Write-Host $Texte }
+}
+trap { Out-Msg $_.Exception.Message 'err'; exit 1 }
+
 $Racine   = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Dossier  = Join-Path $Racine 'Donnees'
 # Migration : ancien nom du dossier de donnees
@@ -33,12 +47,46 @@ $Api      = 'https://api.guildwars2.com'
 $KitsValides = @('Silver-Fed', 'Runecrafter', 'Copper-Fed', 'Classique')
 # Mode Classique : rares (et exotiques) au Silver-Fed, chefs-d'oeuvre au Runecrafter, raffines et simples au Copper-Fed
 $TypesEquipement = @('Armor', 'Weapon', 'Trinket', 'Back')
-$Raretes = [ordered]@{ Exotic = 'exotiques'; Rare = 'rares'; Masterwork = "chefs-d'oeuvre"; Fine = 'raffines'; Basic = 'simples' }
+$Raretes = @('Exotic', 'Rare', 'Masterwork', 'Fine', 'Basic')
 $CoutClassique = @{ Exotic = 60; Rare = 60; Masterwork = 30; Fine = 3; Basic = 3 }   # en pc, kit utilise pour chaque rarete
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
 
 if (-not (Test-Path $Dossier)) { New-Item -ItemType Directory $Dossier | Out-Null }
 
+# ---------- Langue ----------
+. (Join-Path $Racine 'SalvageTool_Lang.ps1')
+$CodesLangues = @(Get-Langues | ForEach-Object { $_.code })
+if ($Langue) {
+    if ($CodesLangues -notcontains $Langue) {
+        $Lang = Import-Langue (Get-LangueSauvee $Dossier)
+        throw (T 'unknown_language' $Langue ($CodesLangues -join ', '))
+    }
+    Save-Langue $Dossier $Langue
+} else {
+    $Langue = Get-LangueSauvee $Dossier
+}
+$Lang = Import-Langue $Langue
+$ApiLang = if ($Lang._meta.api_lang) { $Lang._meta.api_lang } else { 'en' }
+
+function Format-Or($Valeur) { ([string]$Valeur).Replace('.', [string]$Lang._meta.decimal_separator) }
+function Get-RareteNom([string]$R) { if ($Lang.rarities[$R]) { $Lang.rarities[$R] } else { $R } }
+
+# Commande ou kit saisi dans n'importe quelle langue -> identifiant interne
+function Resolve-Alias([string]$Valeur, [string]$Section, [string[]]$Internes) {
+    foreach ($i in $Internes) { if ($i -eq $Valeur) { return $i } }
+    foreach ($c in $CodesLangues) {
+        $j = Read-LangFile $c
+        if ($j -and $j.$Section) {
+            foreach ($p in $j.$Section.PSObject.Properties) {
+                if ($Section -eq 'commands' -and $p.Name -eq $Valeur) { return $p.Value }
+                if ($Section -eq 'kits' -and $p.Value -eq $Valeur) { return $p.Name }
+            }
+        }
+    }
+    $null
+}
+
+# ---------- Outils ----------
 function Write-Json($Chemin, $Objet) {
     [IO.File]::WriteAllText($Chemin, (ConvertTo-Json $Objet -Depth 10), $Utf8)
 }
@@ -63,7 +111,7 @@ function Invoke-Gw2($Chemin, [string]$Token) {
 }
 
 function Get-Config {
-    if (-not (Test-Path $FConfig)) { throw "Lance d'abord : config -Cle TA_CLE -Perso ""Nom du perso""" }
+    if (-not (Test-Path $FConfig)) { throw (T 'need_config') }
     Read-Json $FConfig
 }
 
@@ -101,7 +149,7 @@ function Get-Objets($Ids) {
     $liste = @($Ids)
     for ($i = 0; $i -lt $liste.Count; $i += 150) {
         $lot = $liste[$i..([Math]::Min($i + 149, $liste.Count - 1))] -join ','
-        foreach ($o in (Invoke-Gw2 "/v2/items?ids=$lot&lang=fr" $null)) { $infos[[string]$o.id] = $o }
+        foreach ($o in (Invoke-Gw2 "/v2/items?ids=$lot&lang=$ApiLang" $null)) { $infos[[string]$o.id] = $o }
     }
     $infos
 }
@@ -110,34 +158,37 @@ function Get-Sessions {
     if (Test-Path $FSessions) { @(Read-Json $FSessions) } else { @() }
 }
 
-switch ($Commande.ToLower()) {
+$CommandesInternes = @('config', 'avant', 'apres', 'sessions', 'supprimer', 'export', 'aide')
+$Cmd = Resolve-Alias $Commande.ToLower() 'commands' $CommandesInternes
+if ($Kit) { $k = Resolve-Alias $Kit 'kits' $KitsValides; if ($k) { $Kit = $k } }
+
+switch ($Cmd) {
 
     'config' {
-        if (-not $Cle -or -not $Perso) { throw 'Usage : config -Cle TA_CLE -Perso "Nom du perso"' }
+        if (-not $Cle -or -not $Perso) { throw (T 'usage_config') }
         $info = Invoke-Gw2 '/v2/tokeninfo' $Cle
         $manque = @('account', 'characters', 'inventories', 'wallet') | Where-Object { $info.permissions -notcontains $_ }
-        if ($manque) { throw "Il manque ces permissions a la cle : $($manque -join ', ')" }
+        if ($manque) { throw (T 'missing_perms' ($manque -join ', ')) }
         $persos = Invoke-Gw2 '/v2/characters' $Cle
-        if ($persos -notcontains $Perso) { throw "Perso introuvable. Persos du compte : $($persos -join ', ')" }
+        if ($persos -notcontains $Perso) { throw (T 'char_not_found' ($persos -join ', ')) }
         Write-Json $FConfig @{ cle = $Cle; perso = $Perso }
-        Write-Host "Configuration enregistree (cle ""$($info.name)"", perso $Perso)." -ForegroundColor Green
+        Out-Msg (T 'config_saved' $info.name $Perso) 'ok'
     }
 
     'avant' {
-        if ($KitsValides -notcontains $Kit) { throw "Indique le kit : -Kit $($KitsValides -join ' | ')" }
+        if ($KitsValides -notcontains $Kit) { throw (T 'kit_required' (($KitsValides | ForEach-Object { Get-KitNom $_ }) -join ' | ')) }
         $cfg = Get-Config
         $photo = Get-Photo $cfg
         $photo | Add-Member kit $Kit
         $photo | Add-Member joueur $cfg.perso
         Write-Json $FAvant $photo
-        Write-Host "Photo AVANT prise ($Kit, $($photo.stock.Count) objets differents)." -ForegroundColor Green
-        if ($Kit -eq 'Classique') { Write-Host "Recycle maintenant : exotiques et rares au Silver-Fed, verts au Runecrafter, bleus et blancs au Copper-Fed, puis lance : apres" }
-        else { Write-Host "Recycle maintenant tes exotiques avec ce kit, puis lance : apres" }
-        Write-Host "Rappel : l'API a jusqu'a ~5-10 min de retard. Si tu as bouge ton inventaire juste avant, attends et relance 'avant'."
+        Out-Msg (T 'before_taken' (Get-KitNom $Kit) $photo.stock.Count) 'ok'
+        if ($Kit -eq 'Classique') { Out-Msg (T 'salvage_classic') } else { Out-Msg (T 'salvage_kit') }
+        Out-Msg (T 'api_delay')
     }
 
     'apres' {
-        if (-not (Test-Path $FAvant)) { throw "Aucune photo AVANT. Lance d'abord : avant -Kit ..." }
+        if (-not (Test-Path $FAvant)) { throw (T 'no_before') }
         $cfg = Get-Config
         $avant = Read-Json $FAvant
         $sAvant = ConvertTo-Hash $avant.stock
@@ -150,20 +201,17 @@ switch ($Commande.ToLower()) {
                 if ($d -ne 0) { $diff[$k] = $d }
             }
             if ($diff.Count -gt 0) { break }
-            if (((Get-Date) - $debut).TotalMinutes -ge $AttenteMax) { throw "Aucun changement apres $AttenteMax min. L'API n'est pas encore a jour : relance 'apres' plus tard." }
-            Write-Host "L'API n'a pas encore vu le recyclage, nouvel essai dans 60 s..."
+            if (((Get-Date) - $debut).TotalMinutes -ge $AttenteMax) { throw (T 'no_change' $AttenteMax) }
+            Out-Msg (T 'retry') 'info'
             Start-Sleep -Seconds 60
         }
         # Si l'API est a mi-chemin, on attend une photo stable (2 photos identiques)
-        Write-Host 'Changement detecte, verification que la photo est stable (60 s)...'
+        Out-Msg (T 'checking_stable') 'info'
         Start-Sleep -Seconds 60
         $verif = Get-Photo $cfg
         $stable = $true
         foreach ($k in (@($apres.stock.Keys) + @($verif.stock.Keys) | Sort-Object -Unique)) { if ($apres.stock[$k] -ne $verif.stock[$k]) { $stable = $false } }
-        if (-not $stable) {
-            Write-Host "La photo bouge encore (API en cours de mise a jour ou inventaire modifie). Relance 'apres' dans quelques minutes." -ForegroundColor Yellow
-            return
-        }
+        if (-not $stable) { Out-Msg (T 'unstable') 'warn'; return }
 
         $infos = Get-Objets $diff.Keys
         $classique = $avant.kit -eq 'Classique'
@@ -173,7 +221,7 @@ switch ($Commande.ToLower()) {
             $nom = if ($o) { $o.name } else { "ID $k" }
             if ($diff[$k] -lt 0) {
                 $estEquipement = $o -and $TypesEquipement -contains $o.type
-                $compte = $estEquipement -and ($(if ($classique) { $Raretes.Contains([string]$o.rarity) } else { $o.rarity -eq 'Exotic' }))
+                $compte = $estEquipement -and ($(if ($classique) { $Raretes -contains [string]$o.rarity } else { $o.rarity -eq 'Exotic' }))
                 if ($compte) {
                     $exotiques += - $diff[$k]
                     $parRarete[[string]$o.rarity] = [int]$parRarete[[string]$o.rarity] - $diff[$k]
@@ -184,26 +232,27 @@ switch ($Commande.ToLower()) {
             }
         }
         $orDepense = [Math]::Round(($avant.or - $apres.or) / 10000, 4)
+        $unite = $Lang._meta.gold_unit
 
-        $detail = ($Raretes.Keys | Where-Object { $parRarete.Contains($_) } | ForEach-Object { "$($parRarete[$_]) $($Raretes[$_])" }) -join ', '
-        $libelle = if ($classique) { "objets recycles ($detail)" } else { 'exotiques recycles' }
+        $detail = ($Raretes | Where-Object { $parRarete.Contains($_) } | ForEach-Object { "$($parRarete[$_]) $(Get-RareteNom $_)" }) -join ', '
+        $libelle = if ($classique) { T 'label_classic' $detail } else { T 'label_exotic' }
 
-        Write-Host ''
-        Write-Host "=== Bilan : $($avant.kit), $exotiques $libelle ===" -ForegroundColor Cyan
-        $gains | Sort-Object quantite -Descending | ForEach-Object { Write-Host ("  +{0,-5} {1} (ID {2})" -f $_.quantite, $_.nom, $_.id) }
-        Write-Host "  Or depense : $orDepense po"
+        Out-Msg ''
+        Out-Msg (T 'summary' (Get-KitNom $avant.kit) $exotiques $libelle) 'title'
+        $gains | Sort-Object quantite -Descending | ForEach-Object { Out-Msg ("  +{0,-5} {1} (ID {2})" -f $_.quantite, $_.nom, $_.id) }
+        Out-Msg (T 'gold_spent' (Format-Or $orDepense) $unite)
         if ($classique) {
             $theorique = 0; foreach ($r in $parRarete.Keys) { $theorique += $parRarete[$r] * $CoutClassique[$r] }
-            Write-Host "  Cout attendu des kits : $([Math]::Round($theorique / 10000, 4)) po (un ecart signale un mauvais kit ou un autre achat)"
+            Out-Msg (T 'expected_cost' (Format-Or ([Math]::Round($theorique / 10000, 4))) $unite)
         }
         if ($autresPertes) {
-            Write-Host "ATTENTION, d'autres objets ont disparu (non comptes comme recycles) :" -ForegroundColor Yellow
-            $autresPertes | ForEach-Object { Write-Host "  - $_" -ForegroundColor Yellow }
+            Out-Msg (T 'other_losses') 'warn'
+            $autresPertes | ForEach-Object { Out-Msg "  - $_" 'warn' }
         }
-        if ($exotiques -eq 0) { Write-Host 'Aucun objet recycle detecte : la session ne sera pas enregistree.' -ForegroundColor Yellow; return }
+        if ($exotiques -eq 0) { Out-Msg (T 'none_salvaged') 'warn'; return }
 
-        $rep = if ($Oui) { 'o' } else { Read-Host 'Enregistrer cette session ? (o/n)' }
-        if ($rep -notmatch '^[oOyY]') { Write-Host 'Session non enregistree. La photo AVANT est conservee.'; return }
+        $rep = if ($Oui) { 'y' } else { Read-Host (T 'confirm_save') }
+        if (-not $Oui -and $rep -notmatch (T 'yes_pattern')) { Out-Msg (T 'not_saved'); return }
         $sessions = @(Get-Sessions)
         $num = if ($sessions.Count) { ($sessions | Measure-Object numero -Maximum).Maximum + 1 } else { 1 }
         $sessions += [pscustomobject]@{
@@ -211,55 +260,47 @@ switch ($Commande.ToLower()) {
             or_depense = $orDepense; drops = $gains; exportee = $false
             detail = $detail
             joueur = $(if ($avant.joueur) { $avant.joueur } else { $cfg.perso })
-            notes = (@($(if ($classique) { "Classique : $detail" }), $(if ($autresPertes) { 'Autres pertes : ' + ($autresPertes -join '; ') })) | Where-Object { $_ }) -join ' | '
+            notes = (@($(if ($classique) { T 'notes_classic' (Get-KitNom 'Classique') $detail }), $(if ($autresPertes) { T 'notes_other' ($autresPertes -join '; ') })) | Where-Object { $_ }) -join ' | '
         }
         Write-Json $FSessions $sessions
         Remove-Item $FAvant
-        Write-Host "Session n.$num enregistree. Lance 'export' pour preparer le fichier a me donner." -ForegroundColor Green
+        Out-Msg (T 'session_saved' $num) 'ok'
     }
 
     'sessions' {
         $s = @(Get-Sessions)
-        if (-not $s.Count) { Write-Host 'Aucune session enregistree.'; return }
-        $s | ForEach-Object { '{0,3}  {1}  {2,-12} {3,4} objets  {4} drops  {5,-10} {6}' -f $_.numero, $_.date, $_.kit, $_.exotiques, @($_.drops).Count, $(if ($_.exportee) { 'exportee' } else { 'a exporter' }), $_.joueur }
+        if (-not $s.Count) { Out-Msg (T 'no_sessions'); return }
+        $s | ForEach-Object { T 'session_line' $_.numero $_.date (Get-KitNom $_.kit) $_.exotiques @($_.drops).Count $(if ($_.exportee) { T 'status_exported' } else { T 'status_to_export' }) $_.joueur }
     }
 
     'supprimer' {
         $s = @(Get-Sessions)
-        if (-not ($s | Where-Object numero -eq $Numero)) { throw "Session $Numero introuvable." }
+        if (-not ($s | Where-Object numero -eq $Numero)) { throw (T 'session_not_found' $Numero) }
         Write-Json $FSessions @($s | Where-Object numero -ne $Numero)
-        Write-Host "Session $Numero supprimee."
+        Out-Msg (T 'session_deleted' $Numero) 'ok'
     }
 
     'export' {
         $s = @(Get-Sessions)
         $aExporter = @($s | Where-Object { $Tout -or -not $_.exportee })
-        if (-not $aExporter.Count) { Write-Host "Rien a exporter (utilise -Tout pour tout reexporter)."; return }
+        if (-not $aExporter.Count) { Out-Msg (T 'nothing_to_export'); return }
         $l = New-Object System.Collections.Generic.List[string]
-        $l.Add('### SESSIONS (Num session | Date | Kit | Nb d''objets recycles | Or depense po | Notes | Joueur)')
-        foreach ($x in $aExporter) { $l.Add(($x.numero, $x.date, $x.kit, $x.exotiques, ([string]$x.or_depense).Replace('.', ','), $x.notes, $x.joueur) -join "`t") }
+        $l.Add((T 'export_header_sessions'))
+        foreach ($x in $aExporter) { $l.Add(($x.numero, $x.date, (Get-KitNom $x.kit), $x.exotiques, (Format-Or $x.or_depense), $x.notes, $x.joueur) -join "`t") }
         $l.Add('')
-        $l.Add('### DROPS (Num session | ID GW2 | Objet | Quantite)')
+        $l.Add((T 'export_header_drops'))
         foreach ($x in $aExporter) { foreach ($d in $x.drops) { $l.Add(($x.numero, $d.id, $d.nom, $d.quantite) -join "`t") } }
         $dExports = Join-Path $Racine 'Exports'
         if (-not (Test-Path $dExports)) { New-Item -ItemType Directory $dExports | Out-Null }
-        $fichier = Join-Path $dExports ("export_suivi_{0}.txt" -f (Get-Date -Format 'yyyy-MM-dd_HHmm'))
+        $fichier = Join-Path $dExports ("{0}{1}.txt" -f (T 'export_file_prefix'), (Get-Date -Format 'yyyy-MM-dd_HHmm'))
         [IO.File]::WriteAllLines($fichier, $l, $Utf8)
         foreach ($x in $s) { if ($aExporter.numero -contains $x.numero) { $x.exportee = $true } }
         Write-Json $FSessions $s
-        Write-Host "Export ecrit : $fichier" -ForegroundColor Green
+        Out-Msg (T 'export_written' $fichier) 'ok'
+        Out-Msg $fichier 'export'
     }
 
     default {
-        Get-Help $MyInvocation.MyCommand.Path
-        Write-Host @'
-Utilisation :
-  recyclage config -Cle TA_CLE -Perso "Nom du perso"
-  recyclage avant -Kit Silver-Fed        (ou Runecrafter, Copper-Fed)
-  recyclage apres
-  recyclage sessions
-  recyclage supprimer -Numero 3
-  recyclage export
-'@
+        foreach ($ligne in @($Lang.help)) { Write-Host ($ligne -f ($CodesLangues -join ', ')) }
     }
 }

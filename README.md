@@ -37,6 +37,22 @@ Fonctionne sous Windows avec PowerShell 5.1. Il n'y a rien à installer.
 
 Conseil : avant la photo AVANT, ne garde dans l'inventaire que ce qui va être recyclé, et ne bouge plus rien jusqu'à la photo APRES.
 
+## Langue / Language
+
+L'outil existe en **français** et en **anglais**. Choisis la langue dans la liste **Langue** (en bas à droite, au-dessus du journal) : elle s'applique tout de suite, et l'outil redémarre toujours dans la dernière langue utilisée (enregistrée dans `Donnees\langue.txt`). Au tout premier lancement, la langue de Windows est utilisée si elle est disponible, sinon l'anglais.
+
+*The tool is available in **French** and **English**. Pick the language in the **Language** list (bottom right, above the log); it always starts in the last language used. In command line, every command also has an English name: `before`, `after`, `delete`, `help`, with `-Key`, `-Character`, `-Number`, `-All`, `-Language`.*
+
+### Ajouter une langue
+
+Tous les textes sont dans `lang\<code>.json`. Pour ajouter une langue (par exemple l'allemand) :
+
+1. Copie `lang\en.json` en `lang\de.json`.
+2. Traduis les valeurs (jamais les clés). Dans `_meta` : `name` (nom affiché dans la liste), `api_lang` (langue des noms d'objets renvoyés par l'API GW2 : `en`, `fr`, `de`, `es` ou `zh`), `decimal_separator`, `gold_unit`.
+3. Dans `commands`, tu peux ajouter des noms de commandes dans la nouvelle langue (nom → commande interne).
+
+Aucun code à modifier : la langue apparaît automatiquement dans la liste. Une clé manquante est affichée en anglais.
+
 ## Ligne de commande (optionnel)
 
 ```powershell
@@ -46,6 +62,7 @@ Conseil : avant la photo AVANT, ne garde dans l'inventaire que ce qui va être r
 .\SalvageTool.bat sessions
 .\SalvageTool.bat supprimer -Numero 3
 .\SalvageTool.bat export          # ou: export -Tout
+.\SalvageTool.bat aide -Langue en  # change la langue (gardée pour les prochains lancements)
 ```
 
 ## Contenu du dépôt
@@ -54,6 +71,8 @@ Conseil : avant la photo AVANT, ne garde dans l'inventaire que ce qui va être r
 |---|---|
 | `SalvageTool.ps1` | Script principal : appels à l'API, photos, bilans, exports |
 | `SalvageTool_GUI.ps1` | Interface graphique (WinForms) |
+| `SalvageTool_Lang.ps1` | Chargement des langues et de la dernière langue utilisée |
+| `lang/*.json` | Textes de chaque langue (`fr.json`, `en.json`, ...) |
 | `SalvageTool.bat` | Raccourci pour la ligne de commande |
 | `launcher/SalvageTool.cs` | Source du lanceur `SalvageTool.exe` |
 
@@ -69,7 +88,7 @@ Conseil : avant la photo AVANT, ne garde dans l'inventaire que ce qui va être r
 
 1. Commit puis push des modifications.
 2. Compile `SalvageTool.exe`.
-3. Fais un zip qui contient `SalvageTool.exe`, `SalvageTool.ps1`, `SalvageTool_GUI.ps1` et `SalvageTool.bat`.
+3. Fais un zip qui contient `SalvageTool.exe`, `SalvageTool.ps1`, `SalvageTool_GUI.ps1`, `SalvageTool_Lang.ps1`, `SalvageTool.bat` et le dossier `lang`.
 4. Sur GitHub, va dans **Releases**, crée une nouvelle release (par exemple `v1.1`) et joins-y le zip.
 
 Les dossiers `Donnees\` et `Exports\` ne sont jamais versionnés : le `.gitignore` les exclut.
