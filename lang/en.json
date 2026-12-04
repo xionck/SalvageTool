@@ -74,6 +74,8 @@
     "listen_unknown_kit": "Salvage ignored ({0}): {1} copper per item matches no kit. For a kit with no cost, choose Black Lion or Ascended tool.",
     "listen_kit_mismatch": "The cost matches the {0}, not the declared kit ({1}): salvage counted as {0}.",
     "listen_not_tracked": "Salvage ignored: {0} are not tracked (only gear and salvageable scraps count).",
+    "listen_no_drop": "Ignored: {0} disappeared without giving anything (trading post listing, destroyed, deposited?), not a salvage.",
+    "listen_gear_only": "Ignored: {0} disappeared giving only gear (gear swap, Mystic Forge?), not a salvage.",
     "listen_salvage": "{0}: {1} -> {2}",
     "listen_nothing": "No salvage detected while listening: nothing saved.",
     "listen_ignored": "{0} salvage(s) ignored (see the warnings above).",

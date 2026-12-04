@@ -73,6 +73,8 @@
     "listen_unknown_kit": "Recyclage ignoré ({0}) : coût de {1} pc par objet, aucun kit ne correspond. Pour un kit sans coût, choisis Lion noir ou Outil élevé.",
     "listen_kit_mismatch": "Le coût correspond au {0}, pas au kit déclaré ({1}) : recyclage compté au {0}.",
     "listen_not_tracked": "Recyclage ignoré : {0} ne sont pas suivis (seuls l'équipement et les débris recyclables comptent).",
+    "listen_no_drop": "Ignoré : {0} a disparu sans rien donner (mise en vente au comptoir, destruction, dépôt ?), ce n'est pas un recyclage.",
+    "listen_gear_only": "Ignoré : {0} a disparu en donnant uniquement de l'équipement (changement d'équipement, Forge mystique ?), ce n'est pas un recyclage.",
     "listen_salvage": "{0} : {1} -> {2}",
     "listen_nothing": "Aucun recyclage détecté pendant l'écoute : rien n'est enregistré.",
     "listen_ignored": "{0} recyclage(s) ignoré(s) (voir les avertissements ci-dessus).",

@@ -552,11 +552,26 @@ switch ($Cmd) {
                     continue
                 }
 
-                # Identification d'equipement non identifie : gratuite (du cuivre peut tomber en meme temps),
-                # ne donne que de l'equipement
+                # Un recyclage donne toujours au moins un objet (materiaux, essences, cachets...) :
+                # sans aucun objet obtenu, c'est une vente, une mise en vente au comptoir, une destruction...
                 $queNonId = @($recyc | Where-Object { $IdsNonIdentifie -notcontains [int]$_ }).Count -eq 0
+                $nomsRecyc = ($recyc | ForEach-Object { if ($Infos[$_]) { $Infos[$_].name } else { "ID $_" } }) -join ', '
+                if (-not $gagnes.Count) {
+                    if ($cuivre -gt 0) { continue }   # vente a un marchand : jamais un recyclage
+                    Out-Msg (T 'listen_no_drop' $nomsRecyc) 'warn'
+                    $ignores++
+                    continue
+                }
+                # ... et jamais d'equipement : identification d'equipement non identifie (silencieuse),
+                # changement d'equipement, Forge mystique...
                 $queEquip = @($gagnes.Keys | Where-Object { $TypesEquipement -notcontains [string]$Infos[$_].type }).Count -eq 0
-                if ($cuivre -ge 0 -and -not $autres.Count -and $queNonId -and $queEquip) { continue }
+                if ($queEquip) {
+                    if (-not ($queNonId -and -not $autres.Count)) {
+                        Out-Msg (T 'listen_gear_only' $nomsRecyc) 'warn'
+                        $ignores++
+                    }
+                    continue
+                }
 
                 $nb = 0
                 $parR = [ordered]@{}
