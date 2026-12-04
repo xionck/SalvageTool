@@ -492,11 +492,11 @@ switch ($Cmd) {
         if (-not $aExporter.Count) { Out-Msg (T 'nothing_to_export'); return }
         $l = New-Object System.Collections.Generic.List[string]
         $l.Add((T 'export_header_sessions'))
-        # Colonnes dans l'ordre de l'onglet Sessions du fichier de suivi (A a H) : collage direct
+        # Colonnes dans l'ordre de l'onglet Sessions du fichier de suivi (A a G) : collage direct. Le perso est dans le numero (n-perso)
         foreach ($x in $aExporter) {
             $t = Get-TypeMethode $x.kit $x.type
             $typeNom = if ($t) { Get-TypeNom $t } else { T 'type_mixed' }
-            $l.Add(((Get-SessionId $x), $x.date, (Get-KitNom $x.kit), $typeNom, $x.exotiques, (Format-Or $x.or_depense), $x.notes, $x.joueur) -join "`t")
+            $l.Add(((Get-SessionId $x), $x.date, (Get-KitNom $x.kit), $typeNom, $x.exotiques, (Format-Or $x.or_depense), $x.notes) -join "`t")
         }
         $l.Add('')
         $l.Add((T 'export_header_drops'))

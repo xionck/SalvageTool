@@ -111,7 +111,7 @@
     "session_not_found": "Session {0} not found.",
     "session_deleted": "Session {0} deleted.",
     "nothing_to_export": "Nothing to export (use -All to export everything again).",
-    "export_header_sessions": "### SESSIONS: paste in A, Sessions sheet (Session # | Date | Kit | Type | Items salvaged | Gold spent g | Notes | Player)",
+    "export_header_sessions": "### SESSIONS: paste in A, Sessions sheet (Session # | Date | Kit | Type | Items salvaged | Gold spent g | Notes)",
     "export_header_drops": "### DROPS: paste in A, Drops sheet (Session # | GW2 ID | Item | Quantity)",
     "export_written": "Export written: {0}",
     "unknown_language": "Unknown language: {0}. Available languages: {1}",

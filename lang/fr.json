@@ -110,7 +110,7 @@
     "session_not_found": "Session {0} introuvable.",
     "session_deleted": "Session {0} supprimée.",
     "nothing_to_export": "Rien à exporter (utilise -Tout pour tout réexporter).",
-    "export_header_sessions": "### SESSIONS : à coller en A, onglet Sessions (N° | Date | Kit | Type | Nb d'objets recyclés | Or dépensé po | Notes | Joueur)",
+    "export_header_sessions": "### SESSIONS : à coller en A, onglet Sessions (N° | Date | Kit | Type | Nb d'objets recyclés | Or dépensé po | Notes)",
     "export_header_drops": "### DROPS : à coller en A, onglet Drops (N° | ID GW2 | Objet | Quantité)",
     "export_written": "Export écrit : {0}",
     "unknown_language": "Langue inconnue : {0}. Langues disponibles : {1}",
