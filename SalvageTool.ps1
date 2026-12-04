@@ -1,4 +1,4 @@
-﻿<#
+<#
   SalvageTool - suivi de recyclage GW2 / GW2 salvage tracker.
   Photo de l'inventaire avant / apres une session de recyclage.
   Commandes (FR / EN) :
@@ -11,12 +11,17 @@
     sessions                                              | sessions
     supprimer -Numero <n>                                 | delete -Number <n>
     export   [-Tout]                                      | export [-All]
+    config   -Drf <jeton DRF>                             | config -Drf <DRF token>
+    ecoute   [-Kit <kit>]                                 | listen [-Kit <kit>]
+             recyclage en direct via l'addon DRF (drf.rs) : Entree pour terminer,
+             ou fichier Donnees\ecoute.stop (interface). Kit deduit du cout en cuivre.
   Option : -Langue <code> (enregistree comme derniere langue utilisee).
   Les textes sont dans lang\<code>.json (voir SalvageTool_Lang.ps1).
 #>
 param(
     [Parameter(Position = 0)][string]$Commande = 'aide',
     [Alias('Key')][string]$Cle,
+    [string]$Drf,   # jeton personnel DRF (drf.rs) pour l'ecoute en direct
     [Alias('Character')][string]$Perso,
     [string]$Kit,
     [string]$Type,
@@ -48,7 +53,11 @@ $FConfig  = Join-Path $Dossier 'config.json'
 $FAvant   = Join-Path $Dossier 'photo_avant.json'
 $FSessions = Join-Path $Dossier 'sessions.json'
 $FPersos  = Join-Path $Dossier 'persos.json'
+$FDrf     = Join-Path $Dossier 'drf_token.txt'
+$FEcouteStop    = Join-Path $Dossier 'ecoute.stop'          # cree par l'interface pour terminer l'ecoute
+$FEcouteMethode = Join-Path $Dossier 'ecoute_methode.json'  # kit declare, modifiable pendant l'ecoute
 $Api      = 'https://api.guildwars2.com'
+$DrfUrl   = 'wss://drf.rs/ws'
 # Methode : "Classique" (mixte) ou un seul kit sur un seul type d'objets (rarete)
 $KitsValides = @('Silver-Fed', 'Runecrafter', 'Copper-Fed', 'Black-Lion', 'Ascended', 'Classique')
 $TypesValides = @('Exotic', 'Rare', 'Masterwork', 'Fine', 'Ascended')
@@ -199,7 +208,113 @@ function Get-Sessions {
     if (Test-Path $FSessions) { @(Read-Json $FSessions) } else { @() }
 }
 
-$CommandesInternes = @('config', 'avant', 'apres', 'sessions', 'supprimer', 'export', 'aide')
+# ---------- Ecoute en direct (addon DRF, wss://drf.rs/ws) ----------
+# Chaque message "data" donne les variations d'objets (items) et de monnaies (curr, 1 = cuivre).
+# Un recyclage = objets recyclables detruits (-n) + materiaux obtenus (+n) + cout en cuivre.
+# Le cout par objet donne le kit ; sans cout, c'est le kit declare (Lion noir, outil eleve).
+$KitParCout = @{ 3 = 'Copper-Fed'; 30 = 'Runecrafter'; 60 = 'Silver-Fed' }
+$KitsSansCout = @('Black-Lion', 'Ascended')
+
+function Connect-Drf([string]$Jeton) {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $ws = New-Object System.Net.WebSockets.ClientWebSocket
+    $ws.Options.KeepAliveInterval = [TimeSpan]::FromSeconds(30)
+    $ws.ConnectAsync([Uri]$DrfUrl, [Threading.CancellationToken]::None).Wait()
+    $b = [Text.Encoding]::UTF8.GetBytes('Bearer ' + $Jeton)
+    $ws.SendAsync((New-Object ArraySegment[byte] -ArgumentList (, $b)), [Net.WebSockets.WebSocketMessageType]::Text, $true, [Threading.CancellationToken]::None).Wait()
+    $ws
+}
+
+# Lecteur : connexion reelle, ou rejeu d'un journal en mode test (GW2_DRF_MOCK = fichier de messages)
+function New-LecteurDrf([string]$Jeton) {
+    if ($env:GW2_DRF_MOCK) {
+        $q = New-Object System.Collections.Queue
+        foreach ($l in [IO.File]::ReadAllLines($env:GW2_DRF_MOCK, $Utf8)) {
+            $l = $l -replace '^\d\d:\d\d:\d\d ', ''
+            if ($l.StartsWith('{')) { $q.Enqueue($l) }
+        }
+        return @{ mock = $q }
+    }
+    @{ ws = (Connect-Drf $Jeton); buf = (New-Object byte[] 65536); ms = (New-Object IO.MemoryStream); tache = $null }
+}
+
+# Message suivant, ou $null si rien n'arrive pendant $DelaiMs. Fermeture par DRF : exception "drf_closed|<raison>".
+function Read-Drf($L, [int]$DelaiMs) {
+    if ($L.ContainsKey('mock')) {
+        if ($L.mock.Count) { return $L.mock.Dequeue() }
+        Start-Sleep -Milliseconds $DelaiMs
+        return $null
+    }
+    while ($true) {
+        if (-not $L.tache) { $L.tache = $L.ws.ReceiveAsync((New-Object ArraySegment[byte] -ArgumentList (, $L.buf)), [Threading.CancellationToken]::None) }
+        if (-not $L.tache.Wait($DelaiMs)) { return $null }
+        $r = $L.tache.Result
+        $L.tache = $null
+        if ($r.MessageType -eq [Net.WebSockets.WebSocketMessageType]::Close) { throw ('drf_closed|' + $L.ws.CloseStatusDescription) }
+        $L.ms.Write($L.buf, 0, $r.Count)
+        if ($r.EndOfMessage) {
+            $t = [Text.Encoding]::UTF8.GetString($L.ms.ToArray())
+            $L.ms.SetLength(0)
+            return $t
+        }
+    }
+}
+
+function Close-LecteurDrf($L) {
+    if ($L -and $L.ws) { try { $L.ws.Abort(); $L.ws.Dispose() } catch { } }
+}
+
+# Message d'erreur lisible d'une exception (les taches .NET l'emballent dans AggregateException)
+function Get-MessageErreur($Err) {
+    $e = $Err.Exception
+    while ($e.InnerException) { $e = $e.InnerException }
+    $e.Message
+}
+
+# Jeton accepte si DRF ne ferme pas la connexion dans les 3 secondes
+function Test-JetonDrf([string]$Jeton) {
+    if ($env:GW2_DRF_MOCK) { return }
+    $L = New-LecteurDrf $Jeton
+    try {
+        $fin = (Get-Date).AddSeconds(3)
+        while ((Get-Date) -lt $fin) { [void](Read-Drf $L 500) }
+    } catch {
+        $m = Get-MessageErreur $_
+        if ($m -like 'drf_closed|*') { throw (T 'drf_refused' $m.Substring(11)) }
+        throw (T 'drf_connect_failed' $m)
+    } finally { Close-LecteurDrf $L }
+}
+
+# Arret demande : fichier Donnees\ecoute.stop (interface) ou touche Entree / Q / Echap (console)
+function Test-ArretEcoute {
+    if (Test-Path $FEcouteStop) { return $true }
+    if ($Gui) { return $false }
+    try {
+        while ([Console]::KeyAvailable) {
+            $k = [Console]::ReadKey($true).Key
+            if (@('Enter', 'Q', 'Escape') -contains [string]$k) { return $true }
+        }
+    } catch { }
+    $false
+}
+
+# Kit declare : celui de l'interface (modifiable pendant l'ecoute), sinon -Kit
+function Get-KitDeclare {
+    if (Test-Path $FEcouteMethode) {
+        try { $m = Read-Json $FEcouteMethode; if ($m.kit) { $script:KitDeclare = [string]$m.kit } } catch { }
+    }
+    $script:KitDeclare
+}
+
+# "+3 Boule d'ectoplasme, +1 Minerai de mithril"
+function Format-Gains($Gains, $Infos) {
+    ($Gains.Keys | Sort-Object { - $Gains[$_] } | ForEach-Object {
+        $n = if ($Infos[$_]) { $Infos[$_].name } else { "ID $_" }
+        "+$($Gains[$_]) $n"
+    }) -join ', '
+}
+
+$CommandesInternes = @('config', 'avant', 'apres', 'sessions', 'supprimer', 'export', 'aide', 'ecoute')
 $Cmd = Resolve-Alias $Commande.ToLower() 'commands' $CommandesInternes
 if ($Kit) { $k = Resolve-Alias $Kit 'kits' $KitsValides; if ($k) { $Kit = $k } }
 if ($Type) { $t = Resolve-Alias $Type 'item_types' $TypesValides; if ($t) { $Type = $t } }
@@ -216,6 +331,14 @@ function Get-TypeMethode([string]$K, [string]$T) {
 switch ($Cmd) {
 
     'config' {
+        # -Drf : jeton DRF, verifie puis enregistre a part (Donnees\drf_token.txt)
+        if ($Drf) {
+            $Drf = $Drf.Trim()
+            Test-JetonDrf $Drf
+            [IO.File]::WriteAllText($FDrf, $Drf, $Utf8)
+            Out-Msg (T 'drf_saved') 'ok'
+            if (-not $Cle -and -not $Perso) { return }
+        }
         # -Cle seule : change la cle et garde le perso ; -Perso seul : change le perso et garde la cle
         $ancien = if (Test-Path $FConfig) { Read-Json $FConfig } else { $null }
         if (-not $Cle -and $ancien) { $Cle = $ancien.cle }
@@ -360,6 +483,174 @@ switch ($Cmd) {
         Write-Json $FSessions $sessions
         Remove-Item $FAvant
         Out-Msg (T 'session_saved' $num) 'ok'
+    }
+
+    'ecoute' {
+        if (-not (Test-Path $FDrf) -and -not $env:GW2_DRF_MOCK) { throw (T 'need_drf') }
+        $jeton = if (Test-Path $FDrf) { ([IO.File]::ReadAllText($FDrf, $Utf8)).Trim() } else { '' }
+        if (-not $Kit) { $Kit = 'Classique' }
+        Assert-Methode
+        $script:KitDeclare = $Kit
+        if (Test-Path $FEcouteStop) { Remove-Item $FEcouteStop }
+        # Attente interruptible : renvoie $true si l'arret est demande
+        $attendre = { param($Sec) for ($i = 0; $i -lt $Sec * 2; $i++) { if (Test-ArretEcoute) { return $true }; Start-Sleep -Milliseconds 500 }; $false }
+
+        $Infos = @{}                  # id -> objet de l'API (rarete, type, nom)
+        $Groupes = [ordered]@{}       # "joueur|kit|type" -> totaux de la future session
+        $ignores = 0
+        $dernierEcart = ''
+        $L = $null
+        Out-Msg (T 'listen_started' (Get-KitNom $Kit)) 'title'
+        if (-not $Gui) { Out-Msg (T 'listen_stop_key') }
+        try {
+            while ($true) {
+                if (Test-ArretEcoute) { break }
+                if (-not $L) {
+                    try { $L = New-LecteurDrf $jeton; Out-Msg (T 'listen_connected') 'ok' }
+                    catch {
+                        $L = $null
+                        Out-Msg (T 'listen_reconnect' (Get-MessageErreur $_)) 'warn'
+                        if (& $attendre 10) { break }
+                        continue
+                    }
+                }
+                if ($L.ContainsKey('mock') -and $L.mock.Count -eq 0) { break }   # test : journal rejoue
+                try { $texte = Read-Drf $L 500 }
+                catch {
+                    $m = Get-MessageErreur $_
+                    Close-LecteurDrf $L
+                    $L = $null
+                    if ($m -like 'drf_closed|*valid session*') { throw (T 'drf_refused' $m.Substring(11)) }
+                    Out-Msg (T 'listen_reconnect' $m) 'warn'
+                    if (& $attendre 5) { break }
+                    continue
+                }
+                if (-not $texte) { continue }
+
+                try { $msg = ConvertFrom-Json $texte } catch { continue }
+                if ($msg.kind -ne 'data' -or -not $msg.payload -or -not $msg.payload.drop) { continue }
+                $d = $msg.payload.drop
+                $items = ConvertTo-Hash $d.items
+                $cuivre = 0
+                if ($d.curr) { $cuivre = [int](ConvertTo-Hash $d.curr)['1'] }
+                $detruits = @($items.Keys | Where-Object { $items[$_] -lt 0 })
+                if (-not $detruits.Count) { continue }   # loot ramasse : rien de detruit
+
+                $manquants = @($items.Keys | Where-Object { -not $Infos.ContainsKey($_) })
+                if ($manquants.Count) {
+                    try { $n = Get-Objets $manquants; foreach ($k in $n.Keys) { $Infos[$k] = $n[$k] } }
+                    catch { Out-Msg (T 'listen_api_error' (Get-MessageErreur $_)) 'warn'; $ignores++; continue }
+                }
+                $gagnes = @{}
+                foreach ($k in $items.Keys) { if ($items[$k] -gt 0) { $gagnes[$k] = $items[$k] } }
+                $recyc = @($detruits | Where-Object { Test-Recyclable $Infos[$_] })
+                $autres = @($detruits | Where-Object { -not (Test-Recyclable $Infos[$_]) })
+                $nomsAutres = ($autres | ForEach-Object { if ($Infos[$_]) { $Infos[$_].name } else { "ID $_" } }) -join ', '
+                if (-not $recyc.Count) {
+                    # Cuivre depense : recyclage d'objets non suivis (cachets, runes...) ; sinon consommable, achat...
+                    if ($cuivre -lt 0) { Out-Msg (T 'listen_not_tracked' $nomsAutres) 'warn'; $ignores++ }
+                    continue
+                }
+
+                # Identification d'equipement non identifie : gratuite (du cuivre peut tomber en meme temps),
+                # ne donne que de l'equipement
+                $queNonId = @($recyc | Where-Object { $IdsNonIdentifie -notcontains [int]$_ }).Count -eq 0
+                $queEquip = @($gagnes.Keys | Where-Object { $TypesEquipement -notcontains [string]$Infos[$_].type }).Count -eq 0
+                if ($cuivre -ge 0 -and -not $autres.Count -and $queNonId -and $queEquip) { continue }
+
+                $nb = 0
+                $parR = [ordered]@{}
+                foreach ($k in $recyc) {
+                    $nb += - $items[$k]
+                    $r = [string]$Infos[$k].rarity
+                    $parR[$r] = [int]$parR[$r] - $items[$k]
+                }
+                $resume = Format-Raretes $parR
+                # Autre objet detruit dans le meme message : drops impossibles a repartir
+                if ($autres.Count) {
+                    Out-Msg (T 'listen_mixed' $resume $nomsAutres) 'warn'
+                    $ignores++
+                    continue
+                }
+
+                # Kit : cout en cuivre par objet, sinon kit declare sans cout
+                $declare = Get-KitDeclare
+                $kitMsg = $null
+                if ($cuivre -eq 0) { if ($KitsSansCout -contains $declare) { $kitMsg = $declare } }
+                elseif ($cuivre -lt 0 -and ((- $cuivre) % $nb) -eq 0) { $kitMsg = $KitParCout[[int]((- $cuivre) / $nb)] }
+                if (-not $kitMsg) {
+                    $cout = if ($cuivre -lt 0) { [Math]::Round((- $cuivre) / $nb, 1) } else { 0 }
+                    Out-Msg (T 'listen_unknown_kit' $resume $cout) 'warn'
+                    $ignores++
+                    continue
+                }
+                if ($declare -ne 'Classique' -and $declare -ne $kitMsg -and "$kitMsg|$declare" -ne $dernierEcart) {
+                    Out-Msg (T 'listen_kit_mismatch' (Get-KitNom $kitMsg) (Get-KitNom $declare)) 'warn'
+                    $dernierEcart = "$kitMsg|$declare"
+                }
+
+                # Une rarete : session "<type> / <kit>" ; plusieurs raretes melangees : session Classique
+                $joueur = [string]$msg.payload.character
+                if ($parR.Count -eq 1) { $kitG = $kitMsg; $typeG = @($parR.Keys)[0] } else { $kitG = 'Classique'; $typeG = '' }
+                $cleG = "$joueur|$kitG|$typeG"
+                if (-not $Groupes.Contains($cleG)) {
+                    $Groupes[$cleG] = @{ joueur = $joueur; kit = $kitG; type = $typeG; nb = 0; cuivre = 0; drops = @{}
+                                         parR = [ordered]@{}; kits = [ordered]@{}; date = (Get-Date).ToString('yyyy-MM-dd') }
+                }
+                $g = $Groupes[$cleG]
+                $g.nb += $nb
+                $g.cuivre += - $cuivre
+                foreach ($r in $parR.Keys) { $g.parR[$r] = [int]$g.parR[$r] + $parR[$r] }
+                foreach ($k in $gagnes.Keys) { $g.drops[$k] = [int]$g.drops[$k] + $gagnes[$k] }
+                $g.kits[$kitMsg] = $true
+                Out-Msg (T 'listen_salvage' (Get-KitNom $kitMsg) $resume (Format-Gains $gagnes $Infos))
+            }
+        } finally {
+            Close-LecteurDrf $L
+            if (Test-Path $FEcouteStop) { Remove-Item $FEcouteStop -ErrorAction SilentlyContinue }
+        }
+
+        Out-Msg ''
+        if (-not $Groupes.Count) {
+            Out-Msg (T 'listen_nothing') 'warn'
+            if ($ignores) { Out-Msg (T 'listen_ignored' $ignores) 'warn' }
+            return
+        }
+        $unite = $Lang._meta.gold_unit
+        Out-Msg (T 'listen_summary' $Groupes.Count) 'title'
+        foreach ($g in $Groupes.Values) {
+            Out-Msg (T 'listen_group' (Get-MethodeNom $g.kit $g.type) $g.joueur (Format-Raretes $g.parR) (Format-Or ([Math]::Round($g.cuivre / 10000, 4))) $unite) 'title'
+            $g.drops.Keys | Sort-Object { - $g.drops[$_] } | ForEach-Object {
+                $n = if ($Infos[$_]) { $Infos[$_].name } else { "ID $_" }
+                Out-Msg ("  +{0,-5} {1} (ID {2})" -f $g.drops[$_], $n, $_)
+            }
+        }
+        if ($ignores) { Out-Msg (T 'listen_ignored' $ignores) 'warn' }
+
+        $rep = if ($Oui) { 'y' } else { Read-Host (T 'listen_confirm' $Groupes.Count) }
+        if (-not $Oui -and $rep -notmatch (T 'yes_pattern')) { Out-Msg (T 'listen_not_saved'); return }
+        $sessions = @(Get-Sessions)
+        $num = if ($sessions.Count) { ($sessions | Measure-Object numero -Maximum).Maximum + 1 } else { 1 }
+        $premier = $num
+        foreach ($g in $Groupes.Values) {
+            $detail = Format-Raretes $g.parR
+            $kitsUtilises = ($g.kits.Keys | ForEach-Object { Get-KitNom $_ }) -join ', '
+            $notes = @((T 'notes_listen'))
+            if ($g.kit -eq 'Classique') { $notes += T 'notes_classic' $kitsUtilises $detail }
+            $drops = @($g.drops.Keys | ForEach-Object {
+                $n = if ($Infos[$_]) { $Infos[$_].name } else { "ID $_" }
+                [pscustomobject]@{ id = [int]$_; nom = $n; quantite = $g.drops[$_] }
+            } | Sort-Object quantite -Descending)
+            $sessions += [pscustomobject]@{
+                numero = $num; date = $g.date; kit = $g.kit; type = $g.type; exotiques = $g.nb
+                or_depense = [Math]::Round($g.cuivre / 10000, 4); drops = $drops; exportee = $false
+                detail = $detail; joueur = $g.joueur; notes = ($notes -join ' | ')
+            }
+            $num++
+        }
+        Write-Json $FSessions $sessions
+        if ($num - 1 -eq $premier) { Out-Msg (T 'session_saved' $premier) 'ok' }
+        else { Out-Msg (T 'listen_saved' $premier ($num - 1)) 'ok' }
     }
 
     'sessions' {

@@ -15,7 +15,10 @@ $FConfig   = Join-Path $Dossier 'config.json'
 $FAvant    = Join-Path $Dossier 'photo_avant.json'
 $FSessions = Join-Path $Dossier 'sessions.json'
 $FPersos   = Join-Path $Dossier 'persos.json'
-$Utf8      = New-Object System.Text.UTF8Encoding($false)
+$FDrf      = Join-Path $Dossier 'drf_token.txt'
+$FEcouteStop    = Join-Path $Dossier 'ecoute.stop'
+$FEcouteMethode = Join-Path $Dossier 'ecoute_methode.json'
+$Utf8     = New-Object System.Text.UTF8Encoding($false)
 
 . (Join-Path $Racine 'SalvageTool_Lang.ps1')
 $Langues = @(Get-Langues)
@@ -145,7 +148,7 @@ $Types = @('Exotic', 'Rare', 'Masterwork', 'Fine', 'Ascended')
 # ---------- Fenetre ----------
 $police = New-Object Drawing.Font('Segoe UI', 9.5)
 $form = New-Object Windows.Forms.Form
-$form.ClientSize = New-Object Drawing.Size(860, 740)
+$form.ClientSize = New-Object Drawing.Size(860, 845)
 $form.StartPosition = 'CenterScreen'
 $form.Font = $police
 $form.FormBorderStyle = 'FixedSingle'
@@ -164,7 +167,7 @@ $Traduits = [ordered]@{}
 function Add-Traduit($Ctrl, [string]$Cle) { $Traduits[$Ctrl] = $Cle; $Ctrl }
 
 # --- Onglets ---
-$tabs = New-Ctrl TabControl 6 6 848 520 $form
+$tabs = New-Ctrl TabControl 6 6 848 625 $form
 $pRecyclage = Add-Traduit (New-Object Windows.Forms.TabPage) 'gui_tab_salvage'
 $pReglages  = Add-Traduit (New-Object Windows.Forms.TabPage) 'gui_tab_settings'
 $tabs.TabPages.AddRange(@($pRecyclage, $pReglages))
@@ -191,12 +194,14 @@ $lKit.ForeColor = [Drawing.Color]::DarkSlateBlue
 $bAvant = Add-Traduit (New-Ctrl Button 14 116 250 40 $gSess) 'gui_before'
 $bApres = Add-Traduit (New-Ctrl Button 276 116 250 40 $gSess) 'gui_after'
 $bStop  = Add-Traduit (New-Ctrl Button 538 116 140 40 $gSess) 'gui_stop'
+# Ecoute en direct (DRF) : le meme bouton demarre et termine l'ecoute
+$bEcoute = Add-Traduit (New-Ctrl Button 688 116 136 40 $gSess) 'gui_listen'
 $bAvant.Font = $bApres.Font = New-Object Drawing.Font('Segoe UI', 10, [Drawing.FontStyle]::Bold)
 $lEtat = New-Ctrl Label 14 164 810 30 $gSess
 
 # --- Sessions ---
-$gList = Add-Traduit (New-Ctrl GroupBox 2 210 834 278 $pRecyclage) 'gui_group_sessions'
-$lv = New-Ctrl ListView 14 24 670 242 $gList
+$gList = Add-Traduit (New-Ctrl GroupBox 2 210 834 368 $pRecyclage) 'gui_group_sessions'
+$lv = New-Ctrl ListView 14 24 670 332 $gList
 $lv.View = 'Details'; $lv.FullRowSelect = $true; $lv.GridLines = $true; $lv.MultiSelect = $false; $lv.HideSelection = $false
 $Colonnes = @(@('gui_col_num', 36), @('gui_col_date', 82), @('gui_col_player', 80), @('gui_col_kit', 180), @('gui_col_items', 52), @('gui_col_gold', 75), @('gui_col_drops', 48), @('gui_col_export', 70), @('gui_col_notes', 40))
 foreach ($col in $Colonnes) { [void]$lv.Columns.Add('', $col[1]) }
@@ -240,9 +245,19 @@ $bMaj = Add-Traduit (New-Ctrl Button 244 82 220 32 $gMaj) 'gui_update_now'
 $lnkNotes = Add-Traduit (New-Ctrl LinkLabel 476 89 344 22 $gMaj) 'gui_release_notes'
 $lMaj = New-Ctrl Label 14 122 806 38 $gMaj
 
+# --- Parametres : jeton DRF (ecoute en direct) ---
+$gDrf = Add-Traduit (New-Ctrl GroupBox 2 488 834 108 $pReglages) 'gui_group_drf'
+Add-Traduit (New-Ctrl Label 14 30 90 22 $gDrf) 'gui_drf_token' | Out-Null
+$tDrf = New-Ctrl TextBox 106 27 440 24 $gDrf
+$tDrf.UseSystemPasswordChar = $true
+$bDrf = Add-Traduit (New-Ctrl Button 558 25 130 28 $gDrf) 'gui_save'
+$lDrf = New-Ctrl Label 14 58 810 22 $gDrf
+$lDrfAide = Add-Traduit (New-Ctrl Label 14 80 810 22 $gDrf) 'gui_drf_help'
+$lDrfAide.ForeColor = [Drawing.Color]::Gray
+
 # --- Journal ---
-Add-Traduit (New-Ctrl Label 12 530 200 20 $form) 'gui_log' | Out-Null
-$log = New-Ctrl RichTextBox 12 552 836 176 $form
+Add-Traduit (New-Ctrl Label 12 635 200 20 $form) 'gui_log' | Out-Null
+$log = New-Ctrl RichTextBox 12 657 836 176 $form
 $log.ReadOnly = $true
 $log.Font = New-Object Drawing.Font('Consolas', 9.5)
 $log.BackColor = [Drawing.Color]::FromArgb(250, 250, 250)
@@ -271,6 +286,20 @@ function Update-Etat {
     $cfg = Read-JsonFile $FConfig
     $avant = Read-JsonFile $FAvant
     $occupe = $null -ne $script:Runner
+    $ecoute = $occupe -and $script:Commande -eq 'listen'
+    $jetonDrf = Test-Path $FDrf
+
+    if ($jetonDrf) {
+        $lDrf.Text = T 'gui_drf_ok'
+        $lDrf.ForeColor = [Drawing.Color]::Green
+    } else {
+        $lDrf.Text = T 'gui_drf_missing'
+        $lDrf.ForeColor = [Drawing.Color]::DarkOrange
+    }
+    # Bouton d'ecoute : "Ecoute en direct" ou "Terminer l'ecoute"
+    $Traduits[$bEcoute] = if ($ecoute) { 'gui_listen_stop' } else { 'gui_listen' }
+    $bEcoute.Text = T $Traduits[$bEcoute]
+    $bEcoute.Enabled = $ecoute -or ((-not $occupe) -and $jetonDrf)
 
     if ($cfg) {
         $lConf.Text = T 'gui_conf_ok'
@@ -281,7 +310,11 @@ function Update-Etat {
         $lConf.ForeColor = [Drawing.Color]::DarkOrange
     }
 
-    if ($occupe) {
+    if ($ecoute) {
+        $s = [int]((Get-Date) - $script:Debut).TotalSeconds
+        $lEtat.Text = T 'gui_state_listening' ([int][Math]::Floor($s / 60)) ($s % 60)
+        $lEtat.ForeColor = [Drawing.Color]::DarkBlue
+    } elseif ($occupe) {
         $s = [int]((Get-Date) - $script:Debut).TotalSeconds
         $lEtat.Text = T 'gui_state_running' (T "gui_cmd_$($script:Commande)") ([int][Math]::Floor($s / 60)) ($s % 60)
         $lEtat.ForeColor = [Drawing.Color]::DarkBlue
@@ -296,13 +329,15 @@ function Update-Etat {
         $lEtat.ForeColor = [Drawing.Color]::Gray
     }
 
-    $bConf.Enabled = -not $occupe
+    $bConf.Enabled = $bDrf.Enabled = -not $occupe
     $bAvant.Enabled = (-not $occupe) -and $cfg
     $bApres.Enabled = (-not $occupe) -and $avant
     $bStop.Enabled = $occupe
     $bExport.Enabled = $bSuppr.Enabled = -not $occupe
-    $cMethode.Enabled = $cPerso.Enabled = $cLangue.Enabled = -not $occupe
-    $cKit.Enabled = $cType.Enabled = (-not $occupe) -and $cMethode.SelectedIndex -eq 1
+    $cPerso.Enabled = $cLangue.Enabled = -not $occupe
+    # Pendant l'ecoute, le kit reste modifiable (kits sans cout en cuivre)
+    $cMethode.Enabled = (-not $occupe) -or $ecoute
+    $cKit.Enabled = $cType.Enabled = ((-not $occupe) -or $ecoute) -and $cMethode.SelectedIndex -eq 1
     $bMaj.Enabled = (-not $occupe) -and ($null -ne $script:MajDispo)
     $bChercher.Enabled = $null -eq $script:MajPs
 }
@@ -478,7 +513,28 @@ function Update-Methode {
     $m = Get-MethodeChoisie
     if ($m[0] -eq 'Classique') { $lKit.Text = $script:Lang.kit_desc['Classique'] }
     else { $lKit.Text = $script:Lang.kit_desc['single'] -f $script:Lang.rarities[$m[1]], (Get-KitNom $m[0]) }
-    $cKit.Enabled = $cType.Enabled = ($null -eq $script:Runner) -and $cMethode.SelectedIndex -eq 1
+    $libre = ($null -eq $script:Runner) -or $script:Commande -eq 'listen'
+    $cKit.Enabled = $cType.Enabled = $libre -and $cMethode.SelectedIndex -eq 1
+}
+
+# ---------- Ecoute en direct (DRF) ----------
+# Kit declare, lu par le backend a chaque recyclage (utile pour les kits sans cout en cuivre)
+function Save-MethodeEcoute {
+    $m = Get-MethodeChoisie
+    [IO.File]::WriteAllText($FEcouteMethode, (ConvertTo-Json @{ kit = $m[0]; type = $m[1] }), $Utf8)
+}
+function Start-Ecoute {
+    if (-not (Test-Path $FDrf)) { Show-Msg (T 'gui_need_drf') | Out-Null; $tabs.SelectedIndex = 1; return }
+    if (Test-Path $FEcouteStop) { Remove-Item $FEcouteStop }
+    Save-MethodeEcoute
+    Start-Commande 'listen' (@('ecoute') + (Get-ArgsMethode) + @('-Oui'))
+}
+# Arret propre : le backend voit le fichier, termine et enregistre les sessions
+function Stop-Ecoute {
+    if (-not (Test-Path $FEcouteStop)) {
+        [IO.File]::WriteAllText($FEcouteStop, '', $Utf8)
+        Add-Log (T 'gui_listen_stopping') ([Drawing.Color]::DarkOrange)
+    }
 }
 # Selectionne une methode (photo AVANT en attente)
 function Select-Methode([string]$Kit, [string]$Type) {
@@ -529,6 +585,10 @@ function Complete-Commande {
         Add-Log (T 'gui_clipboard') ([Drawing.Color]::Green) -Gras
     }
     if ($script:Commande -eq 'config' -and $code -eq 0) { $tCle.Text = '' }
+    if ($script:Commande -eq 'drf' -and $code -eq 0) { $tDrf.Text = '' }
+    if ($script:Commande -eq 'listen') {
+        foreach ($f in @($FEcouteStop, $FEcouteMethode)) { if (Test-Path $f) { Remove-Item $f -ErrorAction SilentlyContinue } }
+    }
     # Le backend corrige le nom du perso et l'ajoute aux persos enregistres
     if ($script:Commande -eq 'before' -and $code -eq 0) {
         $cfg = Read-JsonFile $FConfig
@@ -557,7 +617,15 @@ $timer.Add_Tick({
 })
 
 # ---------- Actions ----------
-foreach ($c in @($cMethode, $cKit, $cType)) { $c.Add_SelectedIndexChanged({ Update-Methode }) }
+foreach ($c in @($cMethode, $cKit, $cType)) { $c.Add_SelectedIndexChanged({
+    Update-Methode
+    # Changement de kit pendant l'ecoute : pris en compte des le prochain recyclage
+    if ($script:Runner -and $script:Commande -eq 'listen') {
+        Save-MethodeEcoute
+        $m = Get-MethodeChoisie
+        Add-Log (T 'gui_listen_kit' (Get-MethodeNom $m[0] $m[1])) ([Drawing.Color]::DarkBlue)
+    }
+}) }
 
 $cLangue.Add_SelectedIndexChanged({
     $code = $Langues[$cLangue.SelectedIndex].code
@@ -612,7 +680,19 @@ $lbPersos.Add_KeyDown({ param($s, $e) if ($e.KeyCode -eq 'Delete') { & $retirerP
 $bApres.Add_Click({ Start-Commande 'after' (@('apres') + (Get-ArgsMethode) + @('-Oui')) })
 
 $bStop.Add_Click({
-    if ($script:Runner) { $script:Runner.Arreter(); Add-Log (T 'gui_stopped') ([Drawing.Color]::DarkOrange) }
+    if (-not $script:Runner) { return }
+    if ($script:Commande -eq 'listen') { Stop-Ecoute; return }
+    $script:Runner.Arreter(); Add-Log (T 'gui_stopped') ([Drawing.Color]::DarkOrange)
+})
+
+$bEcoute.Add_Click({
+    if ($script:Runner -and $script:Commande -eq 'listen') { Stop-Ecoute } elseif (-not $script:Runner) { Start-Ecoute }
+})
+
+$bDrf.Add_Click({
+    $jeton = $tDrf.Text.Trim()
+    if (-not $jeton) { Show-Msg (T 'gui_fill_drf') | Out-Null; return }
+    Start-Commande 'drf' @('config', '-Drf', (ConvertTo-PsLiteral $jeton))
 })
 
 $bExport.Add_Click({
@@ -655,7 +735,16 @@ $lnkNotes.Add_LinkClicked({ if ($script:MajDispo) { Start-Process $script:MajDis
 
 $form.Add_FormClosing({
     param($s, $e)
-    if ($script:Runner) {
+    if ($script:Runner -and $script:Commande -eq 'listen') {
+        # Ecoute : arret propre pour enregistrer les sessions avant de fermer
+        if ((Show-Msg (T 'gui_close_listening') 'YesNo' 'Warning') -ne 'Yes') { $e.Cancel = $true; return }
+        Stop-Ecoute
+        $form.Cursor = [Windows.Forms.Cursors]::WaitCursor
+        $fin = (Get-Date).AddSeconds(15)
+        while (-not $script:Runner.Fini -and (Get-Date) -lt $fin) { Start-Sleep -Milliseconds 200 }
+        $script:Runner.Arreter()
+        foreach ($f in @($FEcouteStop, $FEcouteMethode)) { if (Test-Path $f) { Remove-Item $f -ErrorAction SilentlyContinue } }
+    } elseif ($script:Runner) {
         if ((Show-Msg (T 'gui_close_running') 'YesNo' 'Warning') -ne 'Yes') { $e.Cancel = $true; return }
         $script:Runner.Arreter()
     }

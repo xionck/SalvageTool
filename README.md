@@ -44,6 +44,22 @@ Mauvaise méthode choisie ? Sélectionne la bonne méthode (ou le bon kit / type
 
 Conseil : avant la photo AVANT, ne garde dans l'inventaire que ce qui va être recyclé, et ne bouge plus rien jusqu'à la photo APRES.
 
+### Écoute en direct (addon DRF)
+
+Pour ne plus attendre l'API, SalvageTool peut suivre chaque recyclage en temps réel grâce à l'addon **DRF** (<https://drf.rs>).
+
+1. Installe l'addon DRF dans le jeu, connecte-toi sur drf.rs et copie **ton** jeton personnel.
+2. Onglet **Paramètres** → **Écoute en direct (addon DRF)** : colle le jeton et clique sur **Enregistrer** (il est vérifié auprès de DRF).
+3. Onglet **Recyclage** → **Écoute en direct**, puis recycle en jeu : chaque recyclage s'affiche dans le journal.
+4. Clique sur **Terminer l'écoute** : les sessions sont enregistrées, puis s'exportent comme les autres.
+
+- **Le kit est déduit du coût en cuivre** par objet : 3 pc = Copper-Fed, 30 pc = Runecrafter, 60 pc = Silver-Fed. Pour les kits sans coût (Lion noir, outil élevé), choisis « Un seul kit » et le bon kit : il reste modifiable pendant l'écoute.
+- **Une session par perso, kit et rareté** est créée automatiquement : tu peux changer de kit et de rareté pendant la même écoute sans que rien ne se mélange.
+- DRF regroupe parfois deux recyclages rapides dans un même message. Si ce message mélange plusieurs raretés, il va dans une session Classique ; s'il contient un objet non suivi (cachet, rune...), il est ignoré avec un avertissement.
+- L'identification d'équipement non identifié et le loot ramassé sont ignorés. Évite quand même de ramasser du loot pendant l'écoute.
+
+> Le jeton est enregistré en clair dans `Donnees\drf_token.txt`. Comme la clé API, il est personnel : **ne le partage jamais**.
+
 ## Mises à jour
 
 Au lancement, SalvageTool regarde si une nouvelle version est publiée dans les **Releases** du dépôt. Si c'est le cas, il te demande si tu veux mettre à jour :
@@ -81,6 +97,8 @@ Pour le développement, depuis une copie du dépôt : `SalvageTool.bat` n'est pa
 .\SalvageTool.bat avant -Kit Runecrafter -Type Exotic          # kits : Silver-Fed, Runecrafter, Copper-Fed, Black-Lion, Ascended
                                                                # types : Exotic, Rare, Masterwork, Fine, Ascended (noms FR acceptes)
 .\SalvageTool.bat apres                                        # -Kit / -Type : corrige la methode de la photo AVANT
+.\SalvageTool.bat config -Drf TON_JETON_DRF                   # ecoute en direct (addon DRF)
+.\SalvageTool.bat ecoute                                       # Entree pour terminer ; -Kit Black-Lion pour un kit sans cout
 .\SalvageTool.bat sessions
 .\SalvageTool.bat supprimer -Numero 3
 .\SalvageTool.bat export          # ou: export -Tout
