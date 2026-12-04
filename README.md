@@ -31,6 +31,7 @@ Fonctionne sous Windows avec PowerShell 5.1. Il n'y a rien à installer dans l'o
 
 - **Le kit est déduit du coût en cuivre** par objet : 3 pc = Copper-Fed, 30 pc = Runecrafter, 60 pc = Silver-Fed. Pour les kits sans coût (Lion noir, outil élevé), choisis-le dans la liste **Kit** : elle reste modifiable pendant l'écoute.
 - **Une session par perso, kit et rareté** est créée automatiquement, par exemple « Exotique / Runecrafter » : tu peux changer de perso, de kit et de rareté pendant la même écoute sans que rien ne se mélange.
+- Chaque session a un identifiant **numéro-perso**, par exemple `12-Xion` : les exports de plusieurs joueurs peuvent être collés dans le même tableau de suivi sans que leurs numéros se confondent.
 - Sont comptés l'équipement, l'équipement non identifié et les débris recyclables (ferraille, lanières de cuir, ectoplasmes, etc. : les objets dont la description est « Objet recyclable »). Les autres trophées ne sont jamais comptés.
 - **Les runes et les cachets** sont suivis dans leurs propres sessions, par rareté : par exemple « Cachet (Rare) / Silver-Fed ». Recycle-les à part de l'équipement.
 - DRF regroupe parfois deux recyclages rapides dans un même message. S'il mélange plusieurs raretés ou catégories (équipement, runes, cachets), ou s'il contient un objet non suivi, il est ignoré avec un avertissement : seules les données attribuables de façon sûre sont gardées.

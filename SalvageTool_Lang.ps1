@@ -92,6 +92,12 @@ function Get-TypeNom([string]$Id) {
     if ($n) { $n } else { $Id }
 }
 
+# Identifiant d'une session : "<numero>-<personnage>" (ex. "12-Xion"), unique meme quand
+# plusieurs joueurs collent leurs exports dans le meme fichier de suivi. Sans personnage : le numero seul.
+function Get-SessionId($Session) {
+    if ($Session.joueur) { "$($Session.numero)-$($Session.joueur)" } else { [string]$Session.numero }
+}
+
 # Methode d'une session : "Classique" ou "<type> / <kit>" (ex. "Exotique / Runecrafter").
 # Sans type (anciennes sessions a un seul kit), le type est Exotique.
 function Get-MethodeNom([string]$Kit, [string]$Type) {

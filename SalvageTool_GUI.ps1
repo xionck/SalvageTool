@@ -185,7 +185,7 @@ $lEtat = New-Ctrl Label 14 150 810 26 $gSess
 $gList = Add-Traduit (New-Ctrl GroupBox 2 194 834 384 $pRecyclage) 'gui_group_sessions'
 $lv = New-Ctrl ListView 14 24 670 348 $gList
 $lv.View = 'Details'; $lv.FullRowSelect = $true; $lv.GridLines = $true; $lv.MultiSelect = $false; $lv.HideSelection = $false
-$Colonnes = @(@('gui_col_num', 36), @('gui_col_date', 82), @('gui_col_player', 80), @('gui_col_kit', 180), @('gui_col_items', 52), @('gui_col_gold', 75), @('gui_col_drops', 48), @('gui_col_export', 70), @('gui_col_notes', 40))
+$Colonnes = @(@('gui_col_num', 110), @('gui_col_date', 80), @('gui_col_kit', 180), @('gui_col_items', 52), @('gui_col_gold', 75), @('gui_col_drops', 48), @('gui_col_export', 70), @('gui_col_notes', 50))
 foreach ($col in $Colonnes) { [void]$lv.Columns.Add('', $col[1]) }
 $bExport  = Add-Traduit (New-Ctrl Button 694 24 130 40 $gList) 'gui_export'
 $cTout    = Add-Traduit (New-Ctrl CheckBox 696 68 130 22 $gList) 'gui_export_all'
@@ -394,9 +394,9 @@ function Update-Sessions {
     $lv.Items.Clear()
     foreach ($s in @(Read-JsonFile $FSessions)) {
         if ($null -eq $s) { continue }
-        $it = New-Object Windows.Forms.ListViewItem([string]$s.numero)
+        $it = New-Object Windows.Forms.ListViewItem((Get-SessionId $s))
         $statut = if ($s.exportee) { T 'status_exported' } else { T 'status_to_export' }
-        foreach ($v in @($s.date, $s.joueur, (Get-MethodeNom $s.kit $s.type), $s.exotiques, (Format-Or $s.or_depense), @($s.drops).Count, $statut, $s.notes)) {
+        foreach ($v in @($s.date, (Get-MethodeNom $s.kit $s.type), $s.exotiques, (Format-Or $s.or_depense), @($s.drops).Count, $statut, $s.notes)) {
             [void]$it.SubItems.Add([string]$v)
         }
         if (-not $s.exportee) { $it.ForeColor = [Drawing.Color]::DarkBlue }
@@ -542,18 +542,18 @@ $bExport.Add_Click({
 $bSuppr.Add_Click({
     if ($lv.SelectedItems.Count -eq 0) { Show-Msg (T 'gui_select_session') | Out-Null; return }
     $n = $lv.SelectedItems[0].Tag.numero
-    if ((Show-Msg (T 'gui_confirm_delete' $n) 'YesNo' 'Warning') -eq 'Yes') { Start-Commande 'delete' @('supprimer', '-Numero', [string][int]$n) }
+    if ((Show-Msg (T 'gui_confirm_delete' (Get-SessionId $lv.SelectedItems[0].Tag)) 'YesNo' 'Warning') -eq 'Yes') { Start-Commande 'delete' @('supprimer', '-Numero', [string][int]$n) }
 })
 
 $afficherDrops = {
     if ($lv.SelectedItems.Count -eq 0) { return }
     $s = $lv.SelectedItems[0].Tag
     $or = ([string]$s.or_depense).Replace('.', [string]$script:Lang._meta.decimal_separator)
-    $t = (T 'gui_drops_header' $s.numero $s.date $s.joueur (Get-MethodeNom $s.kit $s.type) $s.exotiques $or $script:Lang._meta.gold_unit) + "`n"
+    $t = (T 'gui_drops_header' (Get-SessionId $s) $s.date $s.joueur (Get-MethodeNom $s.kit $s.type) $s.exotiques $or $script:Lang._meta.gold_unit) + "`n"
     if ($s.notes) { $t += (T 'gui_drops_notes' $s.notes) + "`n" }
     $t += "`n"
     foreach ($d in (@($s.drops) | Sort-Object { [int]$_.quantite } -Descending)) { $t += "+$($d.quantite)  $($d.nom)`n" }
-    Show-Msg $t 'OK' 'None' (T 'gui_drops_title' $s.numero) | Out-Null
+    Show-Msg $t 'OK' 'None' (T 'gui_drops_title' (Get-SessionId $s)) | Out-Null
 }
 $bDetail.Add_Click($afficherDrops)
 $lv.Add_DoubleClick($afficherDrops)

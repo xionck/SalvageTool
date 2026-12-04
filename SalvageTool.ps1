@@ -476,7 +476,7 @@ switch ($Cmd) {
     'sessions' {
         $s = @(Get-Sessions)
         if (-not $s.Count) { Out-Msg (T 'no_sessions'); return }
-        $s | ForEach-Object { T 'session_line' $_.numero $_.date (Get-MethodeNom $_.kit $_.type) $_.exotiques @($_.drops).Count $(if ($_.exportee) { T 'status_exported' } else { T 'status_to_export' }) $_.joueur }
+        $s | ForEach-Object { T 'session_line' (Get-SessionId $_) $_.date (Get-MethodeNom $_.kit $_.type) $_.exotiques @($_.drops).Count $(if ($_.exportee) { T 'status_exported' } else { T 'status_to_export' }) $_.joueur }
     }
 
     'supprimer' {
@@ -496,11 +496,11 @@ switch ($Cmd) {
         foreach ($x in $aExporter) {
             $t = Get-TypeMethode $x.kit $x.type
             $typeNom = if ($t) { Get-TypeNom $t } else { T 'type_mixed' }
-            $l.Add(($x.numero, $x.date, (Get-KitNom $x.kit), $typeNom, $x.exotiques, (Format-Or $x.or_depense), $x.notes, $x.joueur) -join "`t")
+            $l.Add(((Get-SessionId $x), $x.date, (Get-KitNom $x.kit), $typeNom, $x.exotiques, (Format-Or $x.or_depense), $x.notes, $x.joueur) -join "`t")
         }
         $l.Add('')
         $l.Add((T 'export_header_drops'))
-        foreach ($x in $aExporter) { foreach ($d in $x.drops) { $l.Add(($x.numero, $d.id, $d.nom, $d.quantite) -join "`t") } }
+        foreach ($x in $aExporter) { $id = Get-SessionId $x; foreach ($d in $x.drops) { $l.Add(($id, $d.id, $d.nom, $d.quantite) -join "`t") } }
         $dExports = Join-Path $Racine 'Exports'
         if (-not (Test-Path $dExports)) { New-Item -ItemType Directory $dExports | Out-Null }
         # Nom fixe quelle que soit la langue : ST_Exports-jj-mm-aa-hhmm
