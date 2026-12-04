@@ -86,6 +86,8 @@ function Get-KitNom([string]$Id) {
 
 # Nom affiche d'un type d'objets (rarete), au singulier : "Exotique", "Raffine"...
 function Get-TypeNom([string]$Id) {
+    # Runes / cachets : "Sigil:Rare" -> "Cachet (Rare)"
+    if ($Id -match '^(\w+):(\w+)$') { return (T 'upgrade_type' (Get-TypeNom $Matches[1]) (Get-TypeNom $Matches[2])) }
     $n = $Lang.item_types[$Id]
     if ($n) { $n } else { $Id }
 }

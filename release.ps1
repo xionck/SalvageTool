@@ -14,7 +14,7 @@ if ($Version -notmatch '^\d+\.\d+(\.\d+)?$') { throw "VERSION invalide : $Versio
 # Tout le reste du depot (README, SalvageTool.bat, publier/release, launcher, workflow) n'est pas livre.
 #   SalvageTool.exe         lanceur (demarre SalvageTool_GUI.ps1)
 #   SalvageTool_GUI.ps1     interface ; lance SalvageTool.ps1, charge _Lang et _Update
-#   SalvageTool.ps1         photos, bilans, exports
+#   SalvageTool.ps1         ecoute DRF, sessions, exports
 #   SalvageTool_Lang.ps1    langues
 #   SalvageTool_Update.ps1  reglages et mises a jour
 #   VERSION                 version installee (comparee aux Releases)

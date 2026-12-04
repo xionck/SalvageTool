@@ -11,11 +11,8 @@ $Dossier   = Join-Path $Racine 'Donnees'
 # Migration : ancien nom du dossier de donnees
 $Ancien    = Join-Path $Racine 'recyclage_donnees'
 if ((Test-Path $Ancien) -and -not (Test-Path $Dossier)) { Rename-Item $Ancien 'Donnees' }
-$FConfig   = Join-Path $Dossier 'config.json'
-$FAvant    = Join-Path $Dossier 'photo_avant.json'
 $FSessions = Join-Path $Dossier 'sessions.json'
-$FPersos   = Join-Path $Dossier 'persos.json'
-$FDrf      = Join-Path $Dossier 'drf_token.txt'
+$FDrf     = Join-Path $Dossier 'drf_token.txt'
 $FEcouteStop    = Join-Path $Dossier 'ecoute.stop'
 $FEcouteMethode = Join-Path $Dossier 'ecoute_methode.json'
 $Utf8     = New-Object System.Text.UTF8Encoding($false)
@@ -141,9 +138,8 @@ function Show-Msg([string]$Texte, [string]$Boutons = 'OK', [string]$Icone = 'Non
 }
 
 # Identifiants internes (les noms affiches viennent de la langue).
-# Methode : Classique (mixte) ou un seul kit sur un seul type d'objets.
+# Kit declare pour l'ecoute : automatique (Classique en interne) ou un de ces kits.
 $Kits = @('Silver-Fed', 'Runecrafter', 'Copper-Fed', 'Black-Lion', 'Ascended')
-$Types = @('Exotic', 'Rare', 'Masterwork', 'Fine', 'Ascended')
 
 # ---------- Fenetre ----------
 $police = New-Object Drawing.Font('Segoe UI', 9.5)
@@ -173,35 +169,21 @@ $pReglages  = Add-Traduit (New-Object Windows.Forms.TabPage) 'gui_tab_settings'
 $tabs.TabPages.AddRange(@($pRecyclage, $pReglages))
 
 # --- Session ---
-$gSess = Add-Traduit (New-Ctrl GroupBox 2 4 834 200 $pRecyclage) 'gui_group_session'
-$lPerso = Add-Traduit (New-Ctrl Label 14 30 72 22 $gSess) 'gui_character'
-# Saisie libre ou choix parmi les persos enregistres
-$cPerso = New-Ctrl ComboBox 88 27 212 24 $gSess
-$cPerso.DropDownStyle = 'DropDown'
-$cPerso.AutoCompleteMode = 'SuggestAppend'
-$cPerso.AutoCompleteSource = 'ListItems'
-$lMethodeTitre = Add-Traduit (New-Ctrl Label 318 30 80 22 $gSess) 'gui_method'
-$cMethode = New-Ctrl ComboBox 400 27 200 24 $gSess
-$cMethode.DropDownStyle = 'DropDownList'
-$lKitTitre = Add-Traduit (New-Ctrl Label 14 61 72 22 $gSess) 'gui_kit'
-$cKit = New-Ctrl ComboBox 88 58 212 24 $gSess
+# Kit declare : sert aux kits sans cout en cuivre (Lion noir, outil eleve), modifiable pendant l'ecoute
+$gSess = Add-Traduit (New-Ctrl GroupBox 2 4 834 184 $pRecyclage) 'gui_group_session'
+$lKitTitre = Add-Traduit (New-Ctrl Label 14 30 72 22 $gSess) 'gui_kit'
+$cKit = New-Ctrl ComboBox 88 27 300 24 $gSess
 $cKit.DropDownStyle = 'DropDownList'
-$lTypeTitre = Add-Traduit (New-Ctrl Label 318 61 80 22 $gSess) 'gui_type'
-$cType = New-Ctrl ComboBox 400 58 200 24 $gSess
-$cType.DropDownStyle = 'DropDownList'
-$lKit = New-Ctrl Label 14 90 810 22 $gSess
+$lKit = New-Ctrl Label 14 60 810 40 $gSess
 $lKit.ForeColor = [Drawing.Color]::DarkSlateBlue
-$bAvant = Add-Traduit (New-Ctrl Button 14 116 250 40 $gSess) 'gui_before'
-$bApres = Add-Traduit (New-Ctrl Button 276 116 250 40 $gSess) 'gui_after'
-$bStop  = Add-Traduit (New-Ctrl Button 538 116 140 40 $gSess) 'gui_stop'
 # Ecoute en direct (DRF) : le meme bouton demarre et termine l'ecoute
-$bEcoute = Add-Traduit (New-Ctrl Button 688 116 136 40 $gSess) 'gui_listen'
-$bAvant.Font = $bApres.Font = New-Object Drawing.Font('Segoe UI', 10, [Drawing.FontStyle]::Bold)
-$lEtat = New-Ctrl Label 14 164 810 30 $gSess
+$bEcoute = Add-Traduit (New-Ctrl Button 14 104 300 40 $gSess) 'gui_listen'
+$bEcoute.Font = New-Object Drawing.Font('Segoe UI', 10, [Drawing.FontStyle]::Bold)
+$lEtat = New-Ctrl Label 14 150 810 26 $gSess
 
 # --- Sessions ---
-$gList = Add-Traduit (New-Ctrl GroupBox 2 210 834 368 $pRecyclage) 'gui_group_sessions'
-$lv = New-Ctrl ListView 14 24 670 332 $gList
+$gList = Add-Traduit (New-Ctrl GroupBox 2 194 834 384 $pRecyclage) 'gui_group_sessions'
+$lv = New-Ctrl ListView 14 24 670 348 $gList
 $lv.View = 'Details'; $lv.FullRowSelect = $true; $lv.GridLines = $true; $lv.MultiSelect = $false; $lv.HideSelection = $false
 $Colonnes = @(@('gui_col_num', 36), @('gui_col_date', 82), @('gui_col_player', 80), @('gui_col_kit', 180), @('gui_col_items', 52), @('gui_col_gold', 75), @('gui_col_drops', 48), @('gui_col_export', 70), @('gui_col_notes', 40))
 foreach ($col in $Colonnes) { [void]$lv.Columns.Add('', $col[1]) }
@@ -211,42 +193,8 @@ $bSuppr   = Add-Traduit (New-Ctrl Button 694 100 130 32 $gList) 'gui_delete'
 $bDetail  = Add-Traduit (New-Ctrl Button 694 138 130 32 $gList) 'gui_view_drops'
 $bDossier = Add-Traduit (New-Ctrl Button 694 186 130 32 $gList) 'gui_open_folder'
 
-# --- Parametres : cle API ---
-$gConf = Add-Traduit (New-Ctrl GroupBox 2 4 834 88 $pReglages) 'gui_group_config'
-Add-Traduit (New-Ctrl Label 14 30 90 22 $gConf) 'gui_api_key' | Out-Null
-$tCle = New-Ctrl TextBox 106 27 440 24 $gConf
-$tCle.UseSystemPasswordChar = $true
-$bConf = Add-Traduit (New-Ctrl Button 558 25 130 28 $gConf) 'gui_save'
-$lConf = New-Ctrl Label 14 60 810 22 $gConf
-
-# --- Parametres : persos enregistres ---
-$gPersos = Add-Traduit (New-Ctrl GroupBox 2 98 834 142 $pReglages) 'gui_group_characters'
-$lbPersos = New-Ctrl ListBox 14 26 260 104 $gPersos
-$lbPersos.IntegralHeight = $false
-$tNouveau = New-Ctrl TextBox 288 26 250 24 $gPersos
-$bAjout = Add-Traduit (New-Ctrl Button 550 24 130 28 $gPersos) 'gui_char_add'
-$bRetirer = Add-Traduit (New-Ctrl Button 288 60 250 28 $gPersos) 'gui_char_remove'
-$lPersosAide = Add-Traduit (New-Ctrl Label 288 96 536 36 $gPersos) 'gui_char_help'
-$lPersosAide.ForeColor = [Drawing.Color]::Gray
-
-# --- Parametres : langue ---
-$gLangue = Add-Traduit (New-Ctrl GroupBox 2 246 834 62 $pReglages) 'gui_group_language'
-Add-Traduit (New-Ctrl Label 14 29 120 22 $gLangue) 'gui_language' | Out-Null
-$cLangue = New-Ctrl ComboBox 136 25 200 24 $gLangue
-$cLangue.DropDownStyle = 'DropDownList'
-foreach ($l in $Langues) { [void]$cLangue.Items.Add($l.nom) }
-
-# --- Parametres : mises a jour ---
-$gMaj = Add-Traduit (New-Ctrl GroupBox 2 314 834 168 $pReglages) 'gui_group_updates'
-$lVersion = New-Ctrl Label 14 26 806 22 $gMaj
-$cAutoMaj = Add-Traduit (New-Ctrl CheckBox 14 50 806 24 $gMaj) 'gui_check_on_start'
-$bChercher = Add-Traduit (New-Ctrl Button 14 82 220 32 $gMaj) 'gui_check_now'
-$bMaj = Add-Traduit (New-Ctrl Button 244 82 220 32 $gMaj) 'gui_update_now'
-$lnkNotes = Add-Traduit (New-Ctrl LinkLabel 476 89 344 22 $gMaj) 'gui_release_notes'
-$lMaj = New-Ctrl Label 14 122 806 38 $gMaj
-
 # --- Parametres : jeton DRF (ecoute en direct) ---
-$gDrf = Add-Traduit (New-Ctrl GroupBox 2 488 834 108 $pReglages) 'gui_group_drf'
+$gDrf = Add-Traduit (New-Ctrl GroupBox 2 4 834 108 $pReglages) 'gui_group_drf'
 Add-Traduit (New-Ctrl Label 14 30 90 22 $gDrf) 'gui_drf_token' | Out-Null
 $tDrf = New-Ctrl TextBox 106 27 440 24 $gDrf
 $tDrf.UseSystemPasswordChar = $true
@@ -254,6 +202,22 @@ $bDrf = Add-Traduit (New-Ctrl Button 558 25 130 28 $gDrf) 'gui_save'
 $lDrf = New-Ctrl Label 14 58 810 22 $gDrf
 $lDrfAide = Add-Traduit (New-Ctrl Label 14 80 810 22 $gDrf) 'gui_drf_help'
 $lDrfAide.ForeColor = [Drawing.Color]::Gray
+
+# --- Parametres : langue ---
+$gLangue = Add-Traduit (New-Ctrl GroupBox 2 118 834 62 $pReglages) 'gui_group_language'
+Add-Traduit (New-Ctrl Label 14 29 120 22 $gLangue) 'gui_language' | Out-Null
+$cLangue = New-Ctrl ComboBox 136 25 200 24 $gLangue
+$cLangue.DropDownStyle = 'DropDownList'
+foreach ($l in $Langues) { [void]$cLangue.Items.Add($l.nom) }
+
+# --- Parametres : mises a jour ---
+$gMaj = Add-Traduit (New-Ctrl GroupBox 2 186 834 168 $pReglages) 'gui_group_updates'
+$lVersion = New-Ctrl Label 14 26 806 22 $gMaj
+$cAutoMaj = Add-Traduit (New-Ctrl CheckBox 14 50 806 24 $gMaj) 'gui_check_on_start'
+$bChercher = Add-Traduit (New-Ctrl Button 14 82 220 32 $gMaj) 'gui_check_now'
+$bMaj = Add-Traduit (New-Ctrl Button 244 82 220 32 $gMaj) 'gui_update_now'
+$lnkNotes = Add-Traduit (New-Ctrl LinkLabel 476 89 344 22 $gMaj) 'gui_release_notes'
+$lMaj = New-Ctrl Label 14 122 806 38 $gMaj
 
 # --- Journal ---
 Add-Traduit (New-Ctrl Label 12 635 200 20 $form) 'gui_log' | Out-Null
@@ -283,8 +247,6 @@ $script:Debut = $null
 $script:DernierExport = $null
 
 function Update-Etat {
-    $cfg = Read-JsonFile $FConfig
-    $avant = Read-JsonFile $FAvant
     $occupe = $null -ne $script:Runner
     $ecoute = $occupe -and $script:Commande -eq 'listen'
     $jetonDrf = Test-Path $FDrf
@@ -301,15 +263,6 @@ function Update-Etat {
     $bEcoute.Text = T $Traduits[$bEcoute]
     $bEcoute.Enabled = $ecoute -or ((-not $occupe) -and $jetonDrf)
 
-    if ($cfg) {
-        $lConf.Text = T 'gui_conf_ok'
-        $lConf.ForeColor = [Drawing.Color]::Green
-        if (-not $cPerso.Text -and $cfg.perso) { $cPerso.Text = $cfg.perso }
-    } else {
-        $lConf.Text = T 'gui_conf_missing'
-        $lConf.ForeColor = [Drawing.Color]::DarkOrange
-    }
-
     if ($ecoute) {
         $s = [int]((Get-Date) - $script:Debut).TotalSeconds
         $lEtat.Text = T 'gui_state_listening' ([int][Math]::Floor($s / 60)) ($s % 60)
@@ -318,10 +271,7 @@ function Update-Etat {
         $s = [int]((Get-Date) - $script:Debut).TotalSeconds
         $lEtat.Text = T 'gui_state_running' (T "gui_cmd_$($script:Commande)") ([int][Math]::Floor($s / 60)) ($s % 60)
         $lEtat.ForeColor = [Drawing.Color]::DarkBlue
-    } elseif ($avant) {
-        $lEtat.Text = T 'gui_state_before' $avant.date (Get-MethodeNom $avant.kit $avant.type)
-        $lEtat.ForeColor = [Drawing.Color]::DarkGreen
-    } elseif ($cfg) {
+    } elseif ($jetonDrf) {
         $lEtat.Text = T 'gui_state_ready'
         $lEtat.ForeColor = [Drawing.Color]::Black
     } else {
@@ -329,15 +279,11 @@ function Update-Etat {
         $lEtat.ForeColor = [Drawing.Color]::Gray
     }
 
-    $bConf.Enabled = $bDrf.Enabled = -not $occupe
-    $bAvant.Enabled = (-not $occupe) -and $cfg
-    $bApres.Enabled = (-not $occupe) -and $avant
-    $bStop.Enabled = $occupe
+    $bDrf.Enabled = -not $occupe
     $bExport.Enabled = $bSuppr.Enabled = -not $occupe
-    $cPerso.Enabled = $cLangue.Enabled = -not $occupe
+    $cLangue.Enabled = -not $occupe
     # Pendant l'ecoute, le kit reste modifiable (kits sans cout en cuivre)
-    $cMethode.Enabled = (-not $occupe) -or $ecoute
-    $cKit.Enabled = $cType.Enabled = ((-not $occupe) -or $ecoute) -and $cMethode.SelectedIndex -eq 1
+    $cKit.Enabled = (-not $occupe) -or $ecoute
     $bMaj.Enabled = (-not $occupe) -and ($null -ne $script:MajDispo)
     $bChercher.Enabled = $null -eq $script:MajPs
 }
@@ -441,35 +387,6 @@ $timerMaj = New-Object Windows.Forms.Timer
 $timerMaj.Interval = 250
 $timerMaj.Add_Tick({ if ($script:MajPs -and $script:MajAsync.IsCompleted) { Complete-RechercheMaj } })
 
-# ---------- Persos enregistres (Donnees\persos.json) ----------
-function Get-Persos {
-    if (Test-Path $FPersos) { return @(Read-JsonFile $FPersos | Where-Object { $_ } | ForEach-Object { [string]$_ }) }
-    # Premiere fois : persos deja utilises (configuration et sessions)
-    $l = @()
-    $cfg = Read-JsonFile $FConfig
-    if ($cfg -and $cfg.perso) { $l += [string]$cfg.perso }
-    foreach ($s in @(Read-JsonFile $FSessions)) { if ($s -and $s.joueur) { $l += [string]$s.joueur } }
-    $l = @($l | Sort-Object -Unique)
-    if ($l.Count) { Save-Persos $l }
-    $l
-}
-function Save-Persos($Liste) {
-    if (-not (Test-Path $Dossier)) { New-Item -ItemType Directory $Dossier | Out-Null }
-    [IO.File]::WriteAllText($FPersos, (ConvertTo-Json -InputObject @($Liste | Sort-Object -Unique)), $Utf8)
-}
-# Recharge la liste du champ Perso et celle de l'onglet Parametres
-function Update-Persos {
-    $persos = @(Get-Persos)
-    $texte = $cPerso.Text
-    $cPerso.BeginUpdate(); $cPerso.Items.Clear()
-    foreach ($p in $persos) { [void]$cPerso.Items.Add($p) }
-    $cPerso.EndUpdate(); $cPerso.Text = $texte
-    $lbPersos.BeginUpdate(); $lbPersos.Items.Clear()
-    foreach ($p in $persos) { [void]$lbPersos.Items.Add($p) }
-    $lbPersos.EndUpdate()
-    $bRetirer.Enabled = $lbPersos.Items.Count -gt 0
-}
-
 function Format-Or($Valeur) { ([string]$Valeur).Replace('.', [string]$script:Lang._meta.decimal_separator) + ' ' + $script:Lang._meta.gold_unit }
 
 function Update-Sessions {
@@ -497,37 +414,27 @@ function Set-Liste($Combo, [string[]]$Libelles) {
     $Combo.SelectedIndex = $sel
 }
 
-# Methode choisie : kit interne ('Classique' en mode mixte) et type d'objets ('' en Classique)
-function Get-MethodeChoisie {
-    if ($cMethode.SelectedIndex -ne 1) { return @('Classique', '') }
-    @($Kits[[Math]::Max(0, $cKit.SelectedIndex)], $Types[[Math]::Max(0, $cType.SelectedIndex)])
+# Kit declare : 'Classique' = automatique (deduit du cout en cuivre), sinon un kit
+function Get-KitChoisi {
+    if ($cKit.SelectedIndex -le 0) { return 'Classique' }
+    $Kits[$cKit.SelectedIndex - 1]
 }
-# Arguments -Kit / -Type pour SalvageTool.ps1
-function Get-ArgsMethode {
-    $m = Get-MethodeChoisie
-    if ($m[0] -eq 'Classique') { return @('-Kit', 'Classique') }
-    @('-Kit', (ConvertTo-PsLiteral $m[0]), '-Type', (ConvertTo-PsLiteral $m[1]))
-}
-# Description de la methode + kit / type actifs seulement pour un seul kit
 function Update-Methode {
-    $m = Get-MethodeChoisie
-    if ($m[0] -eq 'Classique') { $lKit.Text = $script:Lang.kit_desc['Classique'] }
-    else { $lKit.Text = $script:Lang.kit_desc['single'] -f $script:Lang.rarities[$m[1]], (Get-KitNom $m[0]) }
-    $libre = ($null -eq $script:Runner) -or $script:Commande -eq 'listen'
-    $cKit.Enabled = $cType.Enabled = $libre -and $cMethode.SelectedIndex -eq 1
+    $k = Get-KitChoisi
+    if ($k -eq 'Classique') { $lKit.Text = $script:Lang.kit_desc['Classique'] }
+    else { $lKit.Text = $script:Lang.kit_desc['single'] -f (Get-KitNom $k) }
 }
 
 # ---------- Ecoute en direct (DRF) ----------
 # Kit declare, lu par le backend a chaque recyclage (utile pour les kits sans cout en cuivre)
 function Save-MethodeEcoute {
-    $m = Get-MethodeChoisie
-    [IO.File]::WriteAllText($FEcouteMethode, (ConvertTo-Json @{ kit = $m[0]; type = $m[1] }), $Utf8)
+    [IO.File]::WriteAllText($FEcouteMethode, (ConvertTo-Json @{ kit = (Get-KitChoisi) }), $Utf8)
 }
 function Start-Ecoute {
     if (-not (Test-Path $FDrf)) { Show-Msg (T 'gui_need_drf') | Out-Null; $tabs.SelectedIndex = 1; return }
     if (Test-Path $FEcouteStop) { Remove-Item $FEcouteStop }
     Save-MethodeEcoute
-    Start-Commande 'listen' (@('ecoute') + (Get-ArgsMethode) + @('-Oui'))
+    Start-Commande 'listen' @('ecoute', '-Kit', (ConvertTo-PsLiteral (Get-KitChoisi)), '-Oui')
 }
 # Arret propre : le backend voit le fichier, termine et enregistre les sessions
 function Stop-Ecoute {
@@ -536,24 +443,12 @@ function Stop-Ecoute {
         Add-Log (T 'gui_listen_stopping') ([Drawing.Color]::DarkOrange)
     }
 }
-# Selectionne une methode (photo AVANT en attente)
-function Select-Methode([string]$Kit, [string]$Type) {
-    if ($Kit -eq 'Classique') { $cMethode.SelectedIndex = 0; return }
-    if ($Kits -notcontains $Kit) { return }
-    $cMethode.SelectedIndex = 1
-    $cKit.SelectedIndex = [array]::IndexOf($Kits, $Kit)
-    if (-not $Type) { $Type = 'Exotic' }
-    if ($Types -contains $Type) { $cType.SelectedIndex = [array]::IndexOf($Types, $Type) }
-}
-
 # Applique la langue courante a toute la fenetre
 function Set-Textes {
     $form.Text = T 'gui_title'
     foreach ($c in $Traduits.Keys) { $c.Text = T $Traduits[$c] }
     for ($i = 0; $i -lt $Colonnes.Count; $i++) { $lv.Columns[$i].Text = T $Colonnes[$i][0] }
-    Set-Liste $cMethode @((T 'gui_method_classic'), (T 'gui_method_single'))
-    Set-Liste $cKit @($Kits | ForEach-Object { Get-KitNom $_ })
-    Set-Liste $cType @($Types | ForEach-Object { Get-TypeNom $_ })
+    Set-Liste $cKit (@((T 'gui_kit_auto')) + @($Kits | ForEach-Object { Get-KitNom $_ }))
     Update-Methode
     Update-Etat
     Update-Sessions
@@ -584,17 +479,10 @@ function Complete-Commande {
         [Windows.Forms.Clipboard]::SetText([IO.File]::ReadAllText($script:DernierExport, $Utf8))
         Add-Log (T 'gui_clipboard') ([Drawing.Color]::Green) -Gras
     }
-    if ($script:Commande -eq 'config' -and $code -eq 0) { $tCle.Text = '' }
     if ($script:Commande -eq 'drf' -and $code -eq 0) { $tDrf.Text = '' }
     if ($script:Commande -eq 'listen') {
         foreach ($f in @($FEcouteStop, $FEcouteMethode)) { if (Test-Path $f) { Remove-Item $f -ErrorAction SilentlyContinue } }
     }
-    # Le backend corrige le nom du perso et l'ajoute aux persos enregistres
-    if ($script:Commande -eq 'before' -and $code -eq 0) {
-        $cfg = Read-JsonFile $FConfig
-        if ($cfg -and $cfg.perso) { $cPerso.Text = $cfg.perso }
-    }
-    Update-Persos
     Update-Etat
     Update-Sessions
 }
@@ -617,15 +505,14 @@ $timer.Add_Tick({
 })
 
 # ---------- Actions ----------
-foreach ($c in @($cMethode, $cKit, $cType)) { $c.Add_SelectedIndexChanged({
+$cKit.Add_SelectedIndexChanged({
     Update-Methode
     # Changement de kit pendant l'ecoute : pris en compte des le prochain recyclage
     if ($script:Runner -and $script:Commande -eq 'listen') {
         Save-MethodeEcoute
-        $m = Get-MethodeChoisie
-        Add-Log (T 'gui_listen_kit' (Get-MethodeNom $m[0] $m[1])) ([Drawing.Color]::DarkBlue)
+        Add-Log (T 'gui_listen_kit' $cKit.Text) ([Drawing.Color]::DarkBlue)
     }
-}) }
+})
 
 $cLangue.Add_SelectedIndexChanged({
     $code = $Langues[$cLangue.SelectedIndex].code
@@ -634,55 +521,6 @@ $cLangue.Add_SelectedIndexChanged({
     $script:Lang = Import-Langue $code
     Save-Langue $Dossier $code
     Set-Textes
-})
-
-$bConf.Add_Click({
-    $cfg = Read-JsonFile $FConfig
-    $cle = $tCle.Text.Trim()
-    if (-not $cle -and $cfg) { $cle = $cfg.cle }
-    if (-not $cle) { Show-Msg (T 'gui_fill_key') | Out-Null; return }
-    Start-Commande 'config' @('config', '-Cle', (ConvertTo-PsLiteral $cle))
-})
-
-$bAvant.Add_Click({
-    $perso = $cPerso.Text.Trim()
-    if (-not $perso) { Show-Msg (T 'gui_fill_character') | Out-Null; [void]$cPerso.Focus(); return }
-    if (Test-Path $FAvant) {
-        if ((Show-Msg (T 'gui_replace_before') 'YesNo' 'Question') -ne 'Yes') { return }
-    }
-    Start-Commande 'before' (@('avant') + (Get-ArgsMethode) + @('-Perso', (ConvertTo-PsLiteral $perso)))
-})
-
-# Persos enregistres : ajout / suppression (les sessions ne sont pas touchees)
-$ajouterPerso = {
-    $nom = $tNouveau.Text.Trim()
-    if (-not $nom) { return }
-    $persos = @(Get-Persos)
-    if (-not ($persos | Where-Object { $_ -eq $nom })) { Save-Persos (@($persos) + $nom) }
-    $tNouveau.Text = ''
-    Update-Persos
-    $lbPersos.SelectedItem = $nom
-}
-$bAjout.Add_Click($ajouterPerso)
-$tNouveau.Add_KeyDown({ param($s, $e) if ($e.KeyCode -eq 'Return') { $e.SuppressKeyPress = $true; & $ajouterPerso } })
-$retirerPerso = {
-    $nom = [string]$lbPersos.SelectedItem
-    if (-not $nom) { Show-Msg (T 'gui_char_select') | Out-Null; return }
-    Save-Persos @(Get-Persos | Where-Object { $_ -ne $nom })
-    $i = $lbPersos.SelectedIndex
-    Update-Persos
-    if ($lbPersos.Items.Count) { $lbPersos.SelectedIndex = [Math]::Min($i, $lbPersos.Items.Count - 1) }
-}
-$bRetirer.Add_Click($retirerPerso)
-$lbPersos.Add_KeyDown({ param($s, $e) if ($e.KeyCode -eq 'Delete') { & $retirerPerso } })
-
-# Methode actuellement choisie : corrige une mauvaise methode choisie a la photo AVANT
-$bApres.Add_Click({ Start-Commande 'after' (@('apres') + (Get-ArgsMethode) + @('-Oui')) })
-
-$bStop.Add_Click({
-    if (-not $script:Runner) { return }
-    if ($script:Commande -eq 'listen') { Stop-Ecoute; return }
-    $script:Runner.Arreter(); Add-Log (T 'gui_stopped') ([Drawing.Color]::DarkOrange)
 })
 
 $bEcoute.Add_Click({
@@ -752,11 +590,7 @@ $form.Add_FormClosing({
 
 # Demarrage dans la derniere langue utilisee
 $i = 0; foreach ($l in $Langues) { if ($l.code -eq $script:Langue) { $cLangue.SelectedIndex = $i }; $i++ }
-Update-Persos
 Set-Textes
-# Photo AVANT en attente : on reprend sa methode (la photo APRES envoie la methode selectionnee)
-$enAttente = Read-JsonFile $FAvant
-if ($enAttente) { Select-Methode ([string]$enAttente.kit) ([string]$enAttente.type) }
 Add-Log (T 'gui_ready') ([Drawing.Color]::Gray)
 # Recherche de mise a jour au lancement, si l'utilisateur ne l'a pas desactivee
 if ($script:Reglages.check_updates) { $form.Add_Shown({ Start-RechercheMaj $true }) }
